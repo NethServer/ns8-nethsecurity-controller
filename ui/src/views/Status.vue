@@ -483,7 +483,12 @@ export default {
       this.loading.getStatus = false;
     },
     getStatusCompleted(taskContext, taskResult) {
-      this.status = taskResult.output;
+      const status = taskResult.output;
+      // storage-usage only calculates the storage usage, shown in its own card
+      status.services = status.services.filter(
+        (service) => service.name !== "storage-usage"
+      );
+      this.status = status;
       this.loading.getStatus = false;
     },
     async listBackupRepositories() {
