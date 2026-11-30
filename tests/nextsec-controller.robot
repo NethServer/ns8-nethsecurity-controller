@@ -123,6 +123,12 @@ Check storage usage in platform info
     Should Contain    ${out}    "logs_retention_days"
     Should Match Regexp    ${out}    "total_storage_bytes":[1-9]
 
+Check storage usage action
+    ${out}  ${err}  ${rc} =    Execute Command    api-cli run module/${module_id}/get-storage-usage
+    ...    return_rc=True  return_stdout=True  return_stderr=True
+    Should Be Equal As Integers    ${rc}  0
+    Should Match Regexp    ${out}    "total_storage_bytes": ?[1-9]
+
 Check if nethsecurity-controller is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False

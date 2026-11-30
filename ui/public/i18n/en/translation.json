@@ -20,7 +20,14 @@
     "no_images": "No images",
     "no_volumes": "No volumes",
     "open_controller": "Open Controller",
-    "ovpn_udp_port": "OpenVPN UDP port"
+    "ovpn_udp_port": "OpenVPN UDP port",
+    "storage_usage": "Storage usage",
+    "storage_usage_total": "Total: {size}",
+    "storage_usage_not_calculated": "Not calculated yet",
+    "logs": "Logs",
+    "system_metrics": "System metrics",
+    "traffic_metrics": "Traffic metrics",
+    "storage_usage_tooltip": "Calculated every hour. Last update: {date}"
   },
   "settings": {
     "title": "Settings",
@@ -87,7 +94,8 @@
     "get-name": "Get name",
     "list-backup-repositories": "List backup repositories",
     "list-backups": "List backups",
-    "list-installed-modules": "List installed modules"
+    "list-installed-modules": "List installed modules",
+    "get-storage-usage": "Get storage usage"
   },
   "error": {
     "error": "Error",
