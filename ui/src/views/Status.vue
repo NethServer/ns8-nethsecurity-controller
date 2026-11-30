@@ -92,15 +92,16 @@
           :errorDescription="error.getStorageUsage"
           class="min-height-card"
         >
-          <template
-            v-if="
-              isStorageUsageCalculated &&
-              !loading.getStorageUsage &&
-              !error.getStorageUsage
-            "
-            slot="content"
-          >
-            <dl class="storage-usage-details">
+          <!-- NsInfoCard checks the content slot only on the first render: always pass it -->
+          <template slot="content">
+            <dl
+              v-if="
+                isStorageUsageCalculated &&
+                !loading.getStorageUsage &&
+                !error.getStorageUsage
+              "
+              class="storage-usage-details"
+            >
               <dt>{{ $t("status.system_metrics") }}</dt>
               <dd>
                 {{ storageUsage.system_metrics_storage_bytes | byteFormat }}
