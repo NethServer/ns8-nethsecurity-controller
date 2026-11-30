@@ -80,6 +80,42 @@
         </NsInfoCard>
       </cv-column>
       <cv-column :md="4" :max="4">
+        <NsInfoCard
+          light
+          :title="$t('status.storage_usage')"
+          :titleTooltip="storageUsageTooltip"
+          :description="storageUsageDescription"
+          :icon="DataBase32"
+          :loading="loading.getStorageUsage"
+          :isErrorShown="!!error.getStorageUsage"
+          :errorTitle="$t('action.get-storage-usage')"
+          :errorDescription="error.getStorageUsage"
+          class="min-height-card"
+        >
+          <template
+            v-if="
+              isStorageUsageCalculated &&
+              !loading.getStorageUsage &&
+              !error.getStorageUsage
+            "
+            slot="content"
+          >
+            <dl class="storage-usage-details">
+              <dt>{{ $t("status.system_metrics") }}</dt>
+              <dd>
+                {{ storageUsage.system_metrics_storage_bytes | byteFormat }}
+              </dd>
+              <dt>{{ $t("status.traffic_metrics") }}</dt>
+              <dd>
+                {{ storageUsage.traffic_metrics_storage_bytes | byteFormat }}
+              </dd>
+              <dt>{{ $t("status.logs") }}</dt>
+              <dd>{{ storageUsage.logs_storage_bytes | byteFormat }}</dd>
+            </dl>
+          </template>
+        </NsInfoCard>
+      </cv-column>
+      <cv-column :md="4" :max="4">
         <NsBackupCard
           :title="core.$t('backup.title')"
           :noBackupMessage="core.$t('backup.no_backup_configured')"
@@ -280,11 +316,18 @@ import {
   TaskService,
   IconService,
   UtilService,
+  DateTimeService,
 } from "@nethserver/ns8-ui-lib";
 
 export default {
   name: "Status",
-  mixins: [TaskService, QueryParamService, IconService, UtilService],
+  mixins: [
+    TaskService,
+    QueryParamService,
+    IconService,
+    UtilService,
+    DateTimeService,
+  ],
   pageTitle() {
     return this.$t("status.title") + " - " + this.appName;
   },
@@ -305,22 +348,49 @@ export default {
       host: null,
       backupRepositories: [],
       backups: [],
+      storageUsage: {},
       loading: {
         getStatus: false,
         listBackupRepositories: false,
         listBackups: false,
         getConfiguration: false,
+        getStorageUsage: false,
       },
       error: {
         getStatus: "",
         listBackupRepositories: "",
         listBackups: "",
         getConfiguration: "",
+        getStorageUsage: "",
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "instanceLabel", "core", "appName"]),
+    isStorageUsageCalculated() {
+      return this.storageUsage.total_storage_bytes !== undefined;
+    },
+    storageUsageDescription() {
+      if (!this.isStorageUsageCalculated) {
+        return this.$t("status.storage_usage_not_calculated");
+      }
+      return this.$t("status.storage_usage_total", {
+        size: this.$options.filters.byteFormat(
+          this.storageUsage.total_storage_bytes
+        ),
+      });
+    },
+    storageUsageTooltip() {
+      if (!this.isStorageUsageCalculated) {
+        return "";
+      }
+      return this.$t("status.storage_usage_tooltip", {
+        date: this.formatDate(
+          new Date(this.storageUsage.storage_updated_at * 1000),
+          "yyyy-MM-dd HH:mm"
+        ),
+      });
+    },
     installationNodeTitle() {
       if (this.status && this.status.node) {
         if (this.status.node_ui_name) {
@@ -363,6 +433,7 @@ export default {
     this.getStatus();
     this.listBackupRepositories();
     this.getConfiguration();
+    this.getStorageUsage();
   },
   methods: {
     async getStatus() {
@@ -567,6 +638,52 @@ export default {
       this.host = taskResult.output.host;
       this.vpn_port = taskResult.output.vpn_port;
     },
+    async getStorageUsage() {
+      this.loading.getStorageUsage = true;
+      this.error.getStorageUsage = "";
+      const taskAction = "get-storage-usage";
+      const eventId = this.getUuid();
+
+      // register to task error
+      this.core.$root.$once(
+        `${taskAction}-aborted-${eventId}`,
+        this.getStorageUsageAborted
+      );
+
+      // register to task completion
+      this.core.$root.$once(
+        `${taskAction}-completed-${eventId}`,
+        this.getStorageUsageCompleted
+      );
+
+      const res = await to(
+        this.createModuleTaskForApp(this.instanceName, {
+          action: taskAction,
+          extra: {
+            title: this.$t("action." + taskAction),
+            isNotificationHidden: true,
+            eventId,
+          },
+        })
+      );
+      const err = res[0];
+
+      if (err) {
+        console.error(`error creating task ${taskAction}`, err);
+        this.error.getStorageUsage = this.getErrorMessage(err);
+        this.loading.getStorageUsage = false;
+        return;
+      }
+    },
+    getStorageUsageAborted(taskResult, taskContext) {
+      console.error(`${taskContext.action} aborted`, taskResult);
+      this.error.getStorageUsage = this.$t("error.generic_error");
+      this.loading.getStorageUsage = false;
+    },
+    getStorageUsageCompleted(taskContext, taskResult) {
+      this.storageUsage = taskResult.output;
+      this.loading.getStorageUsage = false;
+    },
     goToControllerApp() {
       window.open(`https://${this.host}`, "_blank");
     },
@@ -580,5 +697,19 @@ export default {
 .break-word {
   word-wrap: break-word;
   max-width: 30vw;
+}
+
+.storage-usage-details {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: $spacing-04;
+  row-gap: $spacing-02;
+  margin-top: $spacing-05;
+}
+
+.storage-usage-details dt {
+  font-weight: bold;
+  text-align: right;
 }
 </style>

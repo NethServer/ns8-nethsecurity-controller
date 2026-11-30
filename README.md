@@ -204,6 +204,7 @@ source db.env; podman exec -it timescale psql -U "${POSTGRES_USER}" -p "${POSTGR
 The `storage-usage.timer` systemd unit runs `storage-usage.service` every hour; `configure-module` and `update-module` also start it once.
 The service calculates the disk space used by the volumes of Loki (`loki-data`, logs), Prometheus (`prometheus-data`, system metrics) and Timescale (`timescale-data`, traffic metrics), and writes it to `storage-usage/storage-usage.json` in the module state directory (`~/.config/state`).
 The API server reads this directory, mounted read-only, and returns the values from `GET /platform`.
+The `get-storage-usage` action returns the same values, shown in the Status page of the module; it returns an empty object until the first calculation.
 
 To calculate the storage usage without waiting for the timer, replace `<instance>` with the module instance name, e.g. `nethsecurity-controller1`:
 ```
