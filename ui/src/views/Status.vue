@@ -92,27 +92,30 @@
           :errorDescription="error.getStorageUsage"
           class="min-height-card"
         >
-          <!-- NsInfoCard checks the content slot only on the first render: always pass it -->
+          <!-- NsInfoCard checks the content slot only on the first render, and an
+          empty slot counts as missing: keep a wrapper that is always rendered -->
           <template slot="content">
-            <dl
-              v-if="
-                isStorageUsageCalculated &&
-                !loading.getStorageUsage &&
-                !error.getStorageUsage
-              "
-              class="storage-usage-details"
-            >
-              <dt>{{ $t("status.system_metrics") }}</dt>
-              <dd>
-                {{ storageUsage.system_metrics_storage_bytes | byteFormat }}
-              </dd>
-              <dt>{{ $t("status.traffic_metrics") }}</dt>
-              <dd>
-                {{ storageUsage.traffic_metrics_storage_bytes | byteFormat }}
-              </dd>
-              <dt>{{ $t("status.logs") }}</dt>
-              <dd>{{ storageUsage.logs_storage_bytes | byteFormat }}</dd>
-            </dl>
+            <div>
+              <dl
+                v-if="
+                  isStorageUsageCalculated &&
+                  !loading.getStorageUsage &&
+                  !error.getStorageUsage
+                "
+                class="storage-usage-details"
+              >
+                <dt>{{ $t("status.system_metrics") }}</dt>
+                <dd>
+                  {{ storageUsage.system_metrics_storage_bytes | byteFormat }}
+                </dd>
+                <dt>{{ $t("status.traffic_metrics") }}</dt>
+                <dd>
+                  {{ storageUsage.traffic_metrics_storage_bytes | byteFormat }}
+                </dd>
+                <dt>{{ $t("status.logs") }}</dt>
+                <dd>{{ storageUsage.logs_storage_bytes | byteFormat }}</dd>
+              </dl>
+            </div>
           </template>
         </NsInfoCard>
       </cv-column>
