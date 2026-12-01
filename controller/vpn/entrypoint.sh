@@ -42,6 +42,7 @@ fi
 cat << EOF > /etc/openvpn/server.conf
 dev $tun
 dev-type tun
+disable-dco
 server $ovpn_network $ovpn_netmask
 push "route $ovpn_network $ovpn_netmask"
 
