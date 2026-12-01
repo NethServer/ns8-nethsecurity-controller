@@ -40,7 +40,8 @@ start_pod() {
     }
 
     # The --pull option, sets pull policy to never if image exists locally to avoid registry lookup errors (required for GitHub CI)
-    podman run --rm --detach --pull="missing" --network=host --privileged --cap-add=NET_ADMIN --device /dev/net/tun -v ovpn-data:/etc/openvpn/:z --pod $POD --name $POD-vpn  $(get_image ghcr.io/nethserver/nethsecurity-vpn:$image_tag)
+    # No --rm: keep the container if OpenVPN exits, to read its logs. The pod removal deletes it.
+    podman run --detach --pull="missing" --network=host --privileged --cap-add=NET_ADMIN --device /dev/net/tun -v ovpn-data:/etc/openvpn/:z --pod $POD --name $POD-vpn  $(get_image ghcr.io/nethserver/nethsecurity-vpn:$image_tag)
     # renovate: datasource=docker depName=docker.io/timescale/timescaledb
     podman run --rm --detach --pull="missing" --network=host --name $POD-db --pod $POD -e POSTGRES_PASSWORD=password -e POSTGRES_USER=report docker.io/timescale/timescaledb:2.23.1-pg16
     # Wait for Postgres to be ready
