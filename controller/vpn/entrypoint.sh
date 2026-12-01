@@ -43,6 +43,9 @@ cat << EOF > /etc/openvpn/server.conf
 dev $tun
 dev-type tun
 disable-dco
+# The host configures the tun: a rootless container cannot set its address, MTU or routes
+ifconfig-noexec
+route-noexec
 server $ovpn_network $ovpn_netmask
 push "route $ovpn_network $ovpn_netmask"
 
