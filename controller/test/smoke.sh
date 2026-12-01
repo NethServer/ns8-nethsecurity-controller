@@ -14,6 +14,11 @@ echo
 
 # Clean up function
 cleanup() {
+    local status=$?
+    if [ $status -ne 0 ] && podman container exists $POD-vpn; then
+        echo "VPN container logs:"
+        podman logs $POD-vpn 2>&1 | tail -50
+    fi
     echo "Cleaning up..."
     cd "$SCRIPT_DIR"
     ./dev.sh stop 2>/dev/null || true
