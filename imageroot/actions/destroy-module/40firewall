@@ -6,8 +6,18 @@
 #
 
 import os
+import sys
 import agent
+
+# The public service is missing if create-module aborted before adding it:
+# do not stop the removal of the module
+if not agent.remove_public_service(os.environ['MODULE_ID']):
+    print(agent.SD_WARNING + 'Cannot remove the public service ' + os.environ['MODULE_ID'], file=sys.stderr)
+
+# network.env is missing if create-module aborted before writing it
+if not os.path.exists('network.env'):
+    sys.exit(0)
+
 network = agent.read_envfile('network.env')
-agent.assert_exp(agent.remove_public_service(os.environ['MODULE_ID']))
 # do not check return code: if the module has never been configured, the below call will fail
 agent.remove_custom_zone(network.get('OVPN_TUN'))

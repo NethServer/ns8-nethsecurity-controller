@@ -6,7 +6,12 @@
 #
 
 import os
+import sys
 import agent
+
+# network.env is missing if create-module aborted before writing it
+if not os.path.exists('network.env'):
+    sys.exit(0)
 
 network = agent.read_envfile('network.env')
 agent.remove_tun(network.get('OVPN_TUN'))
