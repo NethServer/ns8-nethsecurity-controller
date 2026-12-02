@@ -64,10 +64,9 @@ Check if prometheus is running
 
 Check if prometheus is ready
     ${port} =    Read Module Env    prometheus.env    PROMETHEUS_PORT
-    ${path} =    Read Module Env    prometheus.env    PROMETHEUS_PATH
     ${user} =    Read Module Env    secret.env    PROMETHEUS_AUTH_USERNAME
     ${pass} =    Read Module Env    secret.env    PROMETHEUS_AUTH_PASSWORD
-    Set Suite Variable    ${prom_url}    http://127.0.0.1:${port}${path}
+    Set Suite Variable    ${prom_url}    http://127.0.0.1:${port}
     Set Suite Variable    ${prom_auth}    ${user}:${pass}
     Wait Until Keyword Succeeds    30 times    5 seconds    Prometheus Request    /-/ready
 

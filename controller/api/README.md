@@ -20,7 +20,6 @@ CGO_ENABLED=0 go build
 - `PROMTAIL_ADDRESS`: promtail address
 - `PROMTAIL_PORT`: promtail port
 
-- `PROMETHEUS_PATH`: prometheus web path
 - `GRAFANA_PATH`: grafana web path
 - `GRAFANA_POSTGRES_PASSWORD`: password to access grafana postgres database
 - `REPORT_DB_URI`: Timescale database URI for reports
@@ -1012,7 +1011,6 @@ Key design choices include:
       "data": {
           "fqdn": "controller.ns8.local",
           "grafana_path": "/grafana",
-          "prometheus_path": "/prometheus",
           "valid_subscription": false
       },
       "message": "success"

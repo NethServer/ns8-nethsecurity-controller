@@ -40,7 +40,7 @@ with open('grafana.yml', 'w') as fp:
     fp.write('    type: prometheus\n')
     fp.write('    uid: prometheus\n')
     fp.write('    access: proxy\n')
-    fp.write(f'    url: http://127.0.0.1:{prometheus_port}{config["prometheus_path"]}\n')
+    fp.write(f'    url: http://127.0.0.1:{prometheus_port}\n')
     fp.write('    basicAuth: true\n')
     fp.write(f'    basicAuthUser: {prometheus_user}\n')
     fp.write('    secureJsonData:\n')

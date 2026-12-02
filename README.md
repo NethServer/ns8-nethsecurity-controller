@@ -140,7 +140,7 @@ credentials of the API server, that are randomly generated during the module con
 
 Grafana is configured to use these same credentials when querying the Prometheus datasource internally.
 
-The Prometheus URL is also protected using a random generated path (`prometheus_path`), which can be found in the module configuration file at `/home/nethsecurity-controller1/.config/state/config.json`.
+Prometheus listens only on `127.0.0.1` and it is not exposed by Traefik: use Grafana to query the metrics.
 
 ### Loki
 
@@ -389,12 +389,12 @@ Prometheus has a useful dashboard to visualize the scrape targets and their stat
 Prometheus can automatically find units to scrape by calling the `http://127.0.0.1:<api_port>/prometheus/targets` URL
 every 60 seconds.
 
-To see the current status of the targets, you can access the Prometheus UI at `https://<controller_fqdn>/<prometheus_path>/targets`.
+Prometheus is not reachable from outside the node. To see the current status of the targets, query the Prometheus API from the node:
+```
+runagent -m nethsecurity-controller1 bash -c '. ./secret.env; . ./prometheus.env; curl -s -u "$PROMETHEUS_AUTH_USERNAME:$PROMETHEUS_AUTH_PASSWORD" http://127.0.0.1:$PROMETHEUS_PORT/api/v1/targets' | jq '.data.activeTargets[] | {scrapeUrl, health, lastError}'
+```
 
-You can find the the URL using this command:
-```
-runagent -m nethsecurity-controller1 cat config.json | jq -r '"https://\(.host)\(.prometheus_path)/targets"'
-```
+To use the Prometheus UI, forward the port with SSH (`ssh -L 9090:127.0.0.1:<PROMETHEUS_PORT> root@<node>`) and open `http://127.0.0.1:9090/targets`.
 
 Looking into the target list you can find:
 
