@@ -8,7 +8,12 @@
 # Listen on VPN
 
 import os
+import sys
 import agent
+
+# Module not configured yet: configure-module sets the listen address
+if not os.path.exists('config.env'):
+    sys.exit(0)
 
 (start,end) = os.environ["TCP_PORTS_RANGE"].split('-')
 ports = [*range(int(start), int(end)+1)]

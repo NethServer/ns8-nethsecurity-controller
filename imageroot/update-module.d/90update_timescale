@@ -20,7 +20,19 @@ if [ -z "${REPORT_DB_URI}" ]; then
     exit 0
 fi
 
+# The database runs only after configure-module and when the module is not stopped
+if ! systemctl --user -q is-active timescale.service; then
+    echo "TimescaleDB is not running, skipping TimescaleDB update" >&2
+    exit 0
+fi
+
+attempts=60
 until podman exec timescale pg_isready -d "${REPORT_DB_URI}"; do
+    attempts=$((attempts - 1))
+    if [ "${attempts}" -le 0 ]; then
+        echo "TimescaleDB is not ready after 5 minutes, cannot update it" >&2
+        exit 1
+    fi
     sleep 5
 done
 
