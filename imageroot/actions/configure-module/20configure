@@ -159,7 +159,7 @@ with open('promtail.env', 'w') as promtail:
 with open('loki.env', 'w') as lfp:
     lfp.write(f"LOKI_HTTP_PORT={ports[5]}\n")
     lfp.write(f"LOKI_GRPC_PORT={ports[6]}\n")
-    lfp.write(f"LOKI_RETENTION={request.get('loki_rentention', '180')}d\n") # retention in days
+    lfp.write(f"LOKI_RETENTION={request.get('loki_retention', '180')}d\n") # retention in days
 
 with open('grafana.env', 'w') as gfp:
     gfp.write(f"GF_DEFAULT_INSTANCE_NAME={request['host']}\n")
