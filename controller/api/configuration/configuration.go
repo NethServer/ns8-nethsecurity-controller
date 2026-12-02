@@ -47,7 +47,6 @@ type Configuration struct {
 
 	PromtailAddress string `json:"promtail_address"`
 	PromtailPort    string `json:"promtail_port"`
-	PrometheusPath  string `json:"prometheus_path"`
 	GrafanaPath     string `json:"grafana_path"`
 
 	EasyRSAPath string `json:"easy_rsa_path"`
@@ -210,12 +209,6 @@ func Init() {
 		Config.PromtailPort = os.Getenv("PROMTAIL_PORT")
 	} else {
 		logs.Logs.Println("[CRITICAL][ENV] PROMTAIL_PORT variable is empty")
-		os.Exit(1)
-	}
-	if os.Getenv("PROMETHEUS_PATH") != "" {
-		Config.PrometheusPath = os.Getenv("PROMETHEUS_PATH")
-	} else {
-		logs.Logs.Println("[CRITICAL][ENV] PROMETHEUS_PATH variable is empty")
 		os.Exit(1)
 	}
 	if os.Getenv("GRAFANA_PATH") != "" {

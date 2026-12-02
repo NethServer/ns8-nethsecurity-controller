@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Remove the public routes of Loki and Prometheus: both are reachable
+# only from the module itself, on 127.0.0.1
+
+import os
+import sys
+import agent
+import agent.tasks
+
+# Exit if not configured yet or already removed
+if not os.path.exists('prometheus.env') or 'PROMETHEUS_PATH' not in agent.read_envfile('prometheus.env'):
+    sys.exit(0)
+
+traefik_id = agent.resolve_agent_id('traefik@node')
+for instance in ['_loki', '_prometheus']:
+    agent.tasks.run(
+        agent_id=traefik_id,
+        action='delete-route',
+        data={'instance': os.environ['MODULE_ID'] + instance},
+    )
+
+for envfile in ['prometheus.env', 'config.env']:
+    env = agent.read_envfile(envfile)
+    env.pop('PROMETHEUS_PATH', None)
+    agent.write_envfile(envfile, env)
