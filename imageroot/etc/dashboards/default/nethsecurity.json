@@ -7,6 +7,14 @@
       "type": "datasource",
       "pluginId": "prometheus",
       "pluginName": "Prometheus"
+    },
+    {
+      "name": "DS_TIMESCALE",
+      "label": "Local Timescale",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
     }
   ],
   "__elements": {},
@@ -22,6 +30,12 @@
       "id": "graph",
       "name": "Graph (old)",
       "version": ""
+    },
+    {
+      "type": "datasource",
+      "id": "grafana-postgresql-datasource",
+      "name": "PostgreSQL",
+      "version": "1.0.0"
     },
     {
       "type": "datasource",
@@ -8278,21 +8292,17 @@
       {
         "current": {},
         "datasource": {
-          "type": "prometheus",
-          "uid": "${DS_PROMETHEUS}"
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_TIMESCALE}"
         },
-        "definition": "label_values(unit)",
+        "definition": "SELECT uuid AS __value, COALESCE(NULLIF(name, ''), info->>'fqdn', uuid::text) AS __text FROM units ORDER BY created_at DESC",
         "hide": 0,
         "includeAll": false,
         "label": "Firewall unit",
         "multi": false,
         "name": "unit",
         "options": [],
-        "query": {
-          "qryType": 1,
-          "query": "label_values(unit)",
-          "refId": "PrometheusVariableQueryEditor-VariableQuery"
-        },
+        "query": "SELECT uuid AS __value, COALESCE(NULLIF(name, ''), info->>'fqdn', uuid::text) AS __text FROM units ORDER BY created_at DESC",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
@@ -8309,6 +8319,21 @@
         "name": "DS_PROMETHEUS",
         "options": [],
         "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource"
+      },
+      {
+        "current": {},
+        "description": "Timescale datasource",
+        "hide": 2,
+        "includeAll": false,
+        "label": "Local Timescale",
+        "multi": false,
+        "name": "DS_TIMESCALE",
+        "options": [],
+        "query": "grafana-postgresql-datasource",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
