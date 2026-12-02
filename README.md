@@ -145,6 +145,24 @@ The Prometheus URL is also protected using a random generated path (`prometheus_
 
 It uses TSDB as storage and it's configured to store logs for `loki_retention` days.
 
+Loki 3 writes new logs with schema `v13`, starting from the date in `LOKI_SCHEMA_V13_FROM` inside `loki.env`: the day after the module is installed, or updated from Loki 2.9. Logs written before that date keep schema `v12` and stay readable. Never change this date: the logs written between the old and the new date would become unreadable. Structured metadata is disabled, because it requires `v13` as the active schema.
+
+The pattern ingester and the volume endpoint are enabled for the Grafana Logs Drilldown app. Loki adds the `service_name` label from the `application` label to new logs only, so logs received before the update don't show in Logs Drilldown, but they are still available from Explore.
+
+#### Full disk protection
+
+Loki rejects new logs when the disk that holds the `loki-data` volume is more than 90% full, to keep some free space for the node and the other applications. This is the Loki default, set explicitly as `ingester.wal.disk_full_threshold: 0.9` in `loki.yaml`.
+
+While the disk is over the limit:
+- Loki answers every new log with an HTTP 500 error, and logs a warning like `disk usage exceeded threshold, throttling writes`.
+- The log collector retries for a few minutes, then drops the logs: the logs sent by the units in that time are lost.
+- The logs already stored stay readable.
+
+Loki accepts logs again as soon as the disk usage goes back under 90%. To find out if this is happening, look for the warning in the Loki logs:
+```
+runagent -m nethsecurity-controller1 podman logs loki 2>&1 | grep 'disk usage exceeded threshold'
+```
+
 You can use `logcli` to query the logs.
 First, access the module with `runagent` and source the environment file `loki.env` to set the `LOKI_ADDR` variable:
 ```

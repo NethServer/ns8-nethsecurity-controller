@@ -28,6 +28,23 @@ schema_config:
       index:
         prefix: tsdb_index_
         period: "24h"
+    # Loki 3 schema: it starts on the day after the module is installed or
+    # updated, so logs written with the old schema stay readable
+    - from: ${LOKI_SCHEMA_V13_FROM:-2099-01-01}
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: tsdb_index_
+        period: "24h"
+
+pattern_ingester:
+  enabled: true
+
+ingester:
+  wal:
+    # Reject new logs when the disk is more than 90% full, to protect the node
+    disk_full_threshold: 0.9
 
 query_range:
   results_cache:
@@ -39,10 +56,13 @@ query_range:
 limits_config:
   retention_period: ${LOKI_RETENTION}
   volume_enabled: true
+  # Structured metadata needs schema v13 as the active schema
+  allow_structured_metadata: false
 
 compactor:
   working_directory: /loki/retention
   compaction_interval: 10m
   retention_enabled: true
+  delete_request_store: filesystem
   retention_delete_delay: 1h
   retention_delete_worker_count: 150

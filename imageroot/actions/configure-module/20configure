@@ -11,6 +11,7 @@ import agent
 import os
 import uuid
 import ipaddress
+import datetime
 
 request = json.load(sys.stdin)
 
@@ -156,7 +157,16 @@ with open('promtail.env', 'w') as promtail:
     promtail.write(f'PROMTAIL_ADDRESS={server_address}\n')
     promtail.write(f'PROMTAIL_PORT={ports[4]}\n')
 
+# The schema v13 start date never changes once set: moving it would make
+# logs written in between unreadable
+try:
+    loki_env = agent.read_envfile('loki.env')
+except FileNotFoundError:
+    loki_env = {}
+schema_v13_from = loki_env.get('LOKI_SCHEMA_V13_FROM') or (datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=1)).isoformat()
+
 with open('loki.env', 'w') as lfp:
+    lfp.write(f"LOKI_SCHEMA_V13_FROM={schema_v13_from}\n")
     lfp.write(f"LOKI_HTTP_PORT={ports[5]}\n")
     lfp.write(f"LOKI_GRPC_PORT={ports[6]}\n")
     lfp.write(f"LOKI_RETENTION={request.get('loki_retention', '180')}d\n") # retention in days
