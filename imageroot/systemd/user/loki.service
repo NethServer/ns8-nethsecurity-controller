@@ -2,7 +2,7 @@
 Description=Podman loki.service
 BindsTo=controller.service
 After=controller.service
-Before=promtail.service
+Before=alloy.service
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n

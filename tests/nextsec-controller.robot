@@ -84,8 +84,8 @@ Check if prometheus configuration is loaded
 Check if prometheus scrapes loki
     Wait Until Keyword Succeeds    30 times    10 seconds    Prometheus Target Is Up    loki
 
-Check if promtail is running
-    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active promtail.service
+Check if alloy is running
+    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active alloy.service
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     Should Contain    ${output}    active

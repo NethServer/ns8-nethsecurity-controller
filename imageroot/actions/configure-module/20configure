@@ -157,6 +157,10 @@ with open('promtail.env', 'w') as promtail:
     promtail.write(f'PROMTAIL_ADDRESS={server_address}\n')
     promtail.write(f'PROMTAIL_PORT={ports[4]}\n')
 
+# Alloy always opens an HTTP server, give it a port of the module range
+with open('alloy.env', 'w') as afp:
+    afp.write(f'ALLOY_HTTP_PORT={ports[9]}\n')
+
 # The schema v13 start date never changes once set: moving it would make
 # logs written in between unreadable
 try:

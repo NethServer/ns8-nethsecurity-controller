@@ -1,0 +1,51 @@
+// Receive syslog messages from the units over the VPN and send them to Loki
+
+discovery.relabel "syslog" {
+  targets = []
+
+  rule {
+    source_labels = ["__syslog_message_hostname"]
+    target_label  = "hostname"
+  }
+
+  rule {
+    source_labels = ["__syslog_message_severity"]
+    target_label  = "level"
+  }
+
+  rule {
+    source_labels = ["__syslog_message_app_name"]
+    target_label  = "application"
+  }
+
+  rule {
+    source_labels = ["__syslog_message_facility"]
+    target_label  = "facility"
+  }
+
+  rule {
+    source_labels = ["__syslog_connection_hostname"]
+    target_label  = "connection_hostname"
+  }
+}
+
+loki.source.syslog "syslog" {
+  listener {
+    address               = sys.env("PROMTAIL_ADDRESS") + ":" + sys.env("PROMTAIL_PORT")
+    idle_timeout          = "30m"
+    label_structured_data = true
+    labels                = {
+      job             = "syslog",
+      controller_name = sys.env("OVPN_CN"),
+    }
+  }
+
+  forward_to    = [loki.write.default.receiver]
+  relabel_rules = discovery.relabel.syslog.rules
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://" + sys.env("LOKI_ADDR") + ":" + sys.env("LOKI_HTTP_PORT") + "/loki/api/v1/push"
+  }
+}

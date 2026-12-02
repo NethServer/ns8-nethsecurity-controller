@@ -1,0 +1,34 @@
+[Unit]
+Description=Podman alloy.service
+BindsTo=controller.service
+After=controller.service vpn.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%E/state/environment
+EnvironmentFile=%E/state/alloy.env
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/alloy.pid %t/alloy.ctr-id
+ExecStart=/usr/bin/podman run \
+    --conmon-pidfile %t/alloy.pid \
+    --cidfile %t/alloy.ctr-id \
+    --cgroups=no-conmon \
+    --pod-id-file %t/controller.pod-id \
+    --replace -d --name alloy \
+    --volume %E/etc/config.alloy:/etc/alloy/config.alloy:z \
+    --network=host \
+    --env-file=%E/state/promtail.env \
+    --env-file=%E/state/config.env \
+    ${ALLOY_IMAGE} \
+    run --server.http.listen-addr=127.0.0.1:${ALLOY_HTTP_PORT} \
+    --storage.path=/var/lib/alloy/data \
+    --disable-reporting \
+    /etc/alloy/config.alloy
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/alloy.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/alloy.ctr-id
+PIDFile=%t/alloy.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

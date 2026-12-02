@@ -11,7 +11,7 @@ The module's containers run as one systemd-managed Podman pod:
 - `nethsecurity-vpn` — OpenVPN server (`controller/vpn/`)
 - `nethsecurity-ui` — lighttpd serving the NethSecurity UI built from `NethServer/nethsecurity-ui` (`controller/ui/`; distinct from this repo's own `ui/`)
 - `nethsecurity-proxy` — Traefik reverse proxy (`controller/proxy/`)
-- `promtail` / `loki` — log shipping and storage
+- `alloy` / `loki` — log shipping (Grafana Alloy, replaces Promtail) and storage
 - `prometheus` — metrics scraping
 - `timescale` — TimescaleDB for network-traffic/DPI/VPN time-series data
 - `grafana` — dashboards over Prometheus + Loki + Timescale
@@ -24,7 +24,7 @@ The module glue (`imageroot/`), the cluster-admin frontend (`ui/`) and the contr
 1. Builds `nethsecurity-{vpn,api,ui,proxy}` with `buildah build --target dist` from `controller/<service>/Containerfile`. The module references them with the same `IMAGETAG` as the module image.
 2. Builds the Vue `ui/` app in a `node:24.17.0-slim` builder container (`corepack enable && yarn install --frozen-lockfile && yarn build`), then assembles the main `nethsecurity-controller` image from `scratch` with `imageroot/` → `/imageroot` and `ui/dist` → `/ui`, plus NS8 image labels (`org.nethserver.authorizations`, `org.nethserver.min-core`, `org.nethserver.images`, etc.).
 
-Version pins for all external images (`promtail_image`, `loki_image`, `prometheus_image`, `grafana_image`, `timescale_image`) live at the top of `build-images.sh`. The nethsecurity-ui version is the `UI_VERSION` ARG in `controller/ui/Containerfile`, bumped by Renovate.
+Version pins for all external images (`alloy_image`, `loki_image`, `prometheus_image`, `grafana_image`, `timescale_image`) live at the top of `build-images.sh`. The nethsecurity-ui version is the `UI_VERSION` ARG in `controller/ui/Containerfile`, bumped by Renovate.
 
 ## Controller services (`controller/`)
 
@@ -76,7 +76,7 @@ NS8 modules are driven by numbered scripts per action/event, executed in numeric
 - `imageroot/events/<event-name>/` — event handlers (e.g. `support-session-started/10add_support_user`), same numbering convention.
 - `imageroot/bin/` — standalone helper scripts invoked directly, not part of the action dispatch (`expand-grafana-config`, `expand-prometheus-config`, `module-cleanup-state`, `module-dump-state`).
 - `imageroot/systemd/user/` — one unit per container; `controller.service` creates the shared Podman pod and `Requires=`/orders `Before=` all the other unit files, so it's the entry point for start/stop/restart.
-- `imageroot/etc/` — static config templates (`promtail.yml`, `loki.yaml`, `dashboards.yml`) and the default Grafana dashboard JSON defs (`etc/dashboards/default/*.json`).
+- `imageroot/etc/` — static config templates (`config.alloy`, `loki.yaml`, `dashboards.yml`) and the default Grafana dashboard JSON defs (`etc/dashboards/default/*.json`).
 
 When changing an action's inputs/outputs, update its `validate-input.json`/`validate-output.json` in the same commit — CI treats them as the API contract.
 

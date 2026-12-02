@@ -9,7 +9,7 @@ images=()
 repobase="${REPOBASE:-ghcr.io/nethserver}"
 # Configure the image name
 reponame="nethsecurity-controller"
-promtail_image="docker.io/grafana/promtail:3.6.11"
+alloy_image="docker.io/grafana/alloy:v1.22.0"
 loki_image="docker.io/grafana/loki:3.7.11"
 prometheus_image="docker.io/prom/prometheus:v3.16.0"
 grafana_image="docker.io/grafana/grafana:13.2.7"
@@ -59,7 +59,7 @@ buildah config --entrypoint=/ \
         ghcr.io/nethserver/nethsecurity-api:${IMAGETAG:-latest} \
         ghcr.io/nethserver/nethsecurity-ui:${IMAGETAG:-latest} \
         ghcr.io/nethserver/nethsecurity-proxy:${IMAGETAG:-latest} \
-        $promtail_image \
+        $alloy_image \
         $loki_image \
         $prometheus_image \
         $grafana_image \

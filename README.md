@@ -9,9 +9,9 @@ The module is composed by the following containers:
 - [nethsecurity-vpn](#vpn): OpenVPN server, it authenticates the machines and create routes for the proxy
 - [nethsecurity-ui](#proxy-and-ui): lighttpd instance serving static UI files
 - [nethsecurity-proxy](#proxy-and-ui): traefik forwards requests to the connected machines using the machine name as path prefix
-- [promtail](#promtail): log collector for Loki, it listens for syslog messages on the VPN address and forwards them to Loki
+- [alloy](#alloy): log collector for Loki, it listens for syslog messages on the VPN address and forwards them to Loki
 - [prometheus](#prometheus): metrics collector, it scrapes metrics from the connected machines
-- [loki](#loki): log storage, it stores logs from promtail
+- [loki](#loki): log storage, it stores logs from alloy
 - [grafana](#grafana): metrics visualization, it visualizes metrics from prometheus and logs from loki
 - [timescale](#timescale): time-series database for storing metrics
 
@@ -42,7 +42,7 @@ Launch `configure-module`, by setting the following parameters:
 - `api_user`: controller admin user
 - `api_password`: controller admin password, change it after first login
 - `loki_retention`: Loki retention period in days (default: ``180`` days)
-- `prometheus_retention`: Promtail and Timescale retention period in days (default: 15 days)
+- `prometheus_retention`: Prometheus and Timescale retention period in days (default: 15 days)
 - `maxmind_license`: [MaxMind](https://www.maxmind.com/) license key to download the GEO IP database, the database is loaded every time the API server is started;
   this field is optional, omit it if you do not have a valid license key
 
@@ -57,7 +57,7 @@ The above command will:
   - one route to reach the prometheus, with a random generated URL like `https://myontroller.nethsecurity.org/f0365996-c1b3-4252-9cf3-c2e7e86ed617/`
   - one route to reach the loki, with a random generated URL like `https://mycontroller.nethsecurity.org/3e3e3e3e-3e3e-3e3e-3e3e-3e3e3e3e3e3e/`
   - one route to reach the grafana, with a well-know URL like `https://mycontroller.nethsecurity.org/grafana/`
-- setup Promtail syslog receiver
+- setup Alloy syslog receiver
 - setup Prometheus for metrics scraping
 - setup Loki for receiving logs
 - setup Grafana for metrics visualization
@@ -88,7 +88,7 @@ The module is composed by the following systemd units:
 - vpn.service: runs the nethsecurity-vpn container
 - ui.service: runs the nethsecurity-ui container
 - proxy.service: runs the nethsecurity-proxy container
-- promtail.service: runs the promtail container
+- alloy.service: runs the alloy container
 - prometheus.service: runs the prometheus container
 - loki.service: runs the loki container
 - grafana.service: runs the grafana container
@@ -109,10 +109,13 @@ The module uses the NS8 [TUN feature](https://dev.nethsecurity.org/ns8-core/core
 
 The [UI](controller/ui) allows the browse of the interface directly off the NethSecurity installation, this is possible due to the [Traefik Proxy](controller/proxy) server that redirects the urls to the correct IP inside the VPN.
 
-### Promtail
+### Alloy
 
-[Promtail](https://grafana.com/docs/loki/latest/send-data/promtail/) is a log collector for Loki, it listens for syslog messages on the VPN address and forwards them to Loki. The configuration is available at `/home/nethsecurity-controller1/.config/etc/promtail.yml`.
-Promtail sets the following labels:
+[Grafana Alloy](https://grafana.com/docs/alloy/latest/) is a log collector for Loki, it listens for syslog messages on the VPN address and forwards them to Loki. It replaces Promtail, which is deprecated: the syslog address and port are still read from `promtail.env`, because the API sends them to the units. The configuration is available at `/home/nethsecurity-controller1/.config/etc/config.alloy`.
+
+Alloy always opens an HTTP server with its status page: it listens on `127.0.0.1` on the port in `ALLOY_HTTP_PORT` inside `alloy.env`.
+
+Alloy sets the following labels:
 - `job` fixed to `syslog`
 - unit `hostname`
 - log `level`
@@ -141,7 +144,7 @@ The Prometheus URL is also protected using a random generated path (`prometheus_
 
 ### Loki
 
-[Loki](https://grafana.com/oss/loki/) is a log storage, it stores logs from promtail. The configuration is available at `/home/nethsecurity-controller1/.config/etc/loki.yml`.
+[Loki](https://grafana.com/oss/loki/) is a log storage, it stores logs from alloy. The configuration is available at `/home/nethsecurity-controller1/.config/etc/loki.yml`.
 
 It uses TSDB as storage and it's configured to store logs for `loki_retention` days.
 
@@ -246,7 +249,7 @@ systemctl --user restart controller.service
 
 ### Restarting the controller
 
-The controller runs as a systemd user unit (controller.service) that creates the Podman pod hosting the other containers. The controller unit Requires and is ordered Before the following services: vpn.service, api.service, ui.service, proxy.service, promtail.service, loki.service, prometheus.service, grafana.service and timescale.service.
+The controller runs as a systemd user unit (controller.service) that creates the Podman pod hosting the other containers. The controller unit Requires and is ordered Before the following services: vpn.service, api.service, ui.service, proxy.service, alloy.service, loki.service, prometheus.service, grafana.service and timescale.service.
 
 Quick restart, recommended for support operations:
 
@@ -258,7 +261,7 @@ This will stop and recreate the Podman pod and will trigger the dependent servic
 To pause the service, proceed with an ordered stop of the dependent services, then stop the controller:
 
     runagent -m nethsecurity-controller1
-    systemctl --user disable --now timescale api grafana loki prometheus promtail proxy ui vpn
+    systemctl --user disable --now timescale api grafana loki prometheus alloy proxy ui vpn
     systemctl --user disable --now controller.service
 
 You can resume the service with an ordered start of the controller and dependent services:
