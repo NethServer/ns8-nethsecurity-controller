@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Loki 3 needs schema v13: start it tomorrow, so the logs written with
+# schema v12 stay readable
+
+import datetime
+import sys
+import agent
+
+try:
+    loki_env = agent.read_envfile('loki.env')
+except FileNotFoundError:
+    sys.exit(0) # not configured yet, configure-module sets the date
+
+if loki_env.get('LOKI_SCHEMA_V13_FROM'):
+    sys.exit(0)
+
+tomorrow = datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=1)
+with open('loki.env', 'a') as lfp:
+    lfp.write(f"LOKI_SCHEMA_V13_FROM={tomorrow.isoformat()}\n")
