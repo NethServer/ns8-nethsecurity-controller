@@ -83,7 +83,6 @@ management /etc/openvpn/run/mgmt.sock unix
 
 errors-to-stderr
 keepalive 20 120
-persist-key
 persist-tun
 verb 3
 EOF
