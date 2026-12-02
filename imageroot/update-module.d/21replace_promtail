@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Remove Promtail, replaced by Grafana Alloy
+
+import os
+import subprocess
+import sys
+import agent
+
+# PROMTAIL_IMAGE is the migration flag: it is unset below, so the removal
+# runs only on the first update after the switch to Alloy
+env = agent.read_envfile('environment')
+if 'PROMTAIL_IMAGE' in env:
+    subprocess.run(['systemctl', '--user', 'disable', '--now', 'promtail.service'], stdout=sys.stderr, stderr=sys.stderr)
+    subprocess.run(['podman', 'rm', '--ignore', '-f', 'promtail'], stdout=sys.stderr, stderr=sys.stderr)
+    agent.unset_env('PROMTAIL_IMAGE')
+
+# Configured instances need the Alloy port; on new instances
+# configure-module writes alloy.env
+if os.path.exists('promtail.env') and not os.path.exists('alloy.env'):
+    (start, end) = os.environ['TCP_PORTS_RANGE'].split('-')
+    ports = [*range(int(start), int(end)+1)]
+    with open('alloy.env', 'w') as afp:
+        afp.write(f'ALLOY_HTTP_PORT={ports[9]}\n')
