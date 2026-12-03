@@ -20,7 +20,14 @@
         "no_images": "Žádné obrazy",
         "no_volumes": "Žádné svazky",
         "open_controller": "Otevřít řadič",
-        "ovpn_udp_port": "OpenVPN UDP port"
+        "ovpn_udp_port": "OpenVPN UDP port",
+        "storage_usage": "Využití úložiště",
+        "storage_usage_total": "Celkem: {size}",
+        "storage_usage_not_calculated": "Zatím ještě nespočítáno",
+        "logs": "Záznamy událostí",
+        "system_metrics": "Systémové metriky",
+        "traffic_metrics": "Metriky provozu",
+        "storage_usage_tooltip": "Vypočítáváno každou hodinu. Poslední aktualizace: {date}"
     },
     "settings": {
         "title": "Nastavení",
@@ -87,7 +94,8 @@
         "get-name": "Získat název",
         "list-backup-repositories": "Vypsat repozitáře záloh",
         "list-backups": "Vypsat zálohy",
-        "list-installed-modules": "Vypsat nainstalované moduly"
+        "list-installed-modules": "Vypsat nainstalované moduly",
+        "get-storage-usage": "Získat využití úložiště"
     },
     "error": {
         "error": "Chyba",
