@@ -219,8 +219,18 @@ certificates. The VPN server accepts only TLS 1.3, so there are no DH
 parameters: the key exchange is ECDHE, hybrid with ML-KEM (`X25519MLKEM768`)
 when the unit supports it.
 
-A PKI made by an older release has an RSA 2048 CA. At the first start the VPN
-container moves it to RSA 3072 (`rotate-pki`):
+A PKI made by an older release has an RSA 2048 CA. An update does not change
+it. To move it to RSA 3072, run `rotate-pki` by hand and restart the VPN
+container in the same command: until the restart, the running server does not
+know the new PKI.
+
+```
+runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki && systemctl --user restart vpn'
+```
+
+`rotate-pki` does nothing if the CA is already RSA 3072. It takes about 0.35 s
+per unit. If it is cut short, run the command again: the VPN does not start
+until it completes. What it does:
 
 1. It builds a new CA with the same name, a new server certificate and a new
    certificate and key for every unit that is not revoked.

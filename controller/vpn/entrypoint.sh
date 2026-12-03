@@ -25,10 +25,6 @@ if [ ! -f $pki/ca.crt ] && [ ! -d $legacy ]; then
     cd -
 fi
 
-# renew expiring certificates, then move an old RSA 2048 PKI to RSA 3072
-/usr/local/bin/renew-certs || echo "[entrypoint] certificate renewal failed"
-/usr/local/bin/rotate-pki || echo "[entrypoint] PKI rotation failed"
-
 # during a rotation the old CA stays trusted and cross-signs the new one
 if [ -d $legacy/capath ]; then
     ca_line="capath $legacy/capath"
@@ -108,5 +104,8 @@ keepalive 20 120
 persist-tun
 verb 3
 EOF
+
+# renew expiring certificates before starting the server
+/usr/local/bin/renew-certs || echo "[entrypoint] certificate renewal failed"
 
 exec "$@"

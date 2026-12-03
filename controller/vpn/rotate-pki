@@ -1,10 +1,11 @@
 #!/bin/sh
 
 #
-# Move a PKI with RSA keys below 3072 bit to a new RSA 3072 CA. Runs at
-# container startup. The old PKI stays in pki-legacy: the server keeps
-# trusting it and sends the new CA cross-signed by the old one, so units
-# with the old CA and certificate keep connecting. A unit gets the new CA,
+# Move a PKI with RSA keys below 3072 bit to a new RSA 3072 CA. Run it by
+# hand in the vpn container, then restart the container. The old PKI stays
+# in pki-legacy: the server keeps trusting it and sends the new CA
+# cross-signed by the old one, so units with the old CA and certificate keep
+# connecting. A unit gets the new CA,
 # certificate and key the next time ns-plug registers.
 #
 
