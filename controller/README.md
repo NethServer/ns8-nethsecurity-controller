@@ -215,7 +215,9 @@ reconnect.
 ### Key size
 
 New keys are RSA 3072 (`EASYRSA_KEY_SIZE`): CA, server and unit
-certificates. DH parameters are 3072 bit.
+certificates. The VPN server accepts only TLS 1.3, so there are no DH
+parameters: the key exchange is ECDHE, hybrid with ML-KEM (`X25519MLKEM768`)
+when the unit supports it.
 
 A PKI made by an older release has an RSA 2048 CA. At the first start the VPN
 container moves it to RSA 3072 (`rotate-pki`):
