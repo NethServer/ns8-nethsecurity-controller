@@ -1,0 +1,108 @@
+#!/bin/sh
+
+#
+# Move a PKI with RSA keys below 3072 bit to a new RSA 3072 CA. Runs at
+# container startup. The old PKI stays in pki-legacy: the server keeps
+# trusting it and sends the new CA cross-signed by the old one, so units
+# with the old CA and certificate keep connecting. A unit gets the new CA,
+# certificate and key the next time ns-plug registers.
+#
+
+set -e
+
+easyrsa=${EASYRSA_BIN:-/usr/share/easy-rsa/easyrsa}
+dir=${OVPN_DIR:-/etc/openvpn}
+pki=$dir/pki
+legacy=$dir/pki-legacy
+new=$dir/pki-new
+cn=${OVPN_CN:-nethsec}
+cert_expire=3650 # 10 years
+
+export EASYRSA_BATCH=1
+export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-3072}
+
+# Finish a swap cut short by a crash
+if [ ! -d "$pki" ] && [ -d "$legacy" ] && [ -f "$new/ca.crt" ]; then
+    mv "$new" "$pki"
+fi
+if [ -d "$legacy" ] && [ -f "$pki/cross.crt" ]; then
+    mv "$pki/cross.crt" "$legacy/cross.crt"
+fi
+
+[ -f "$pki/ca.crt" ] || exit 0
+
+# Both CAs have the same name: OpenVPN refuses that in a "ca" file, so they go
+# in a "capath" directory, where OpenSSL picks the one that signed the certificate.
+write_bundles() {
+    hash=$(openssl x509 -in "$legacy/ca.crt" -noout -hash)
+    mkdir -p "$legacy/capath"
+    rm -f "$legacy/capath/"*
+    cp "$legacy/ca.crt" "$legacy/capath/$hash.0"
+    cp "$pki/ca.crt" "$legacy/capath/$hash.1"
+    cat "$pki/crl.pem" "$legacy/crl.pem" > "$legacy/crl-bundle.pem.tmp"
+    mv "$legacy/crl-bundle.pem.tmp" "$legacy/crl-bundle.pem"
+}
+
+ca_text=$(openssl x509 -in "$pki/ca.crt" -noout -text)
+ca_bits=$(echo "$ca_text" | sed -n 's/.*Public-Key: (\([0-9]*\) bit).*/\1/p')
+if ! echo "$ca_text" | grep -q 'rsaEncryption' || [ "${ca_bits:-0}" -ge "$EASYRSA_KEY_SIZE" ]; then
+    [ -d "$legacy" ] && write_bundles
+    exit 0
+fi
+
+if [ -d "$legacy" ]; then
+    echo "[rotate-pki] $legacy already exists, not rotating again"
+    exit 0
+fi
+
+echo "[rotate-pki] CA key is RSA $ca_bits bit, moving the PKI to RSA $EASYRSA_KEY_SIZE"
+
+# Resume a rotation cut short, so a large PKI finishes across restarts
+if [ ! -f "$new/ca.crt" ]; then
+    rm -rf "$new"
+    EASYRSA_PKI="$new" "$easyrsa" init-pki
+    # same name as the old CA: units' certificates name issuer and serial of the CA
+    EASYRSA_PKI="$new" EASYRSA_REQ_CN="$(openssl x509 -in "$pki/ca.crt" -noout -subject -nameopt multiline | sed -n 's/^ *commonName *= *//p')" "$easyrsa" build-ca nopass
+fi
+
+export EASYRSA_PKI="$new"
+export EASYRSA_CERT_EXPIRE="$cert_expire"
+
+if [ ! -f "$new/issued/server.crt" ]; then
+    EASYRSA_REQ_CN="$cn" "$easyrsa" build-server-full server nopass
+fi
+
+# Revoked certificates are no longer in issued/
+for crt in "$pki"/issued/*.crt; do
+    [ -e "$crt" ] || continue
+    name=$(basename "$crt" .crt)
+    [ "$name" != "server" ] || continue
+    [ ! -f "$new/issued/$name.crt" ] || continue
+    rm -f "$new/reqs/$name.req" "$new/private/$name.key"
+    echo "[rotate-pki] issuing a new certificate for $name"
+    EASYRSA_REQ_CN="$name" "$easyrsa" gen-req "$name" nopass
+    "$easyrsa" sign-req client "$name"
+done
+
+EASYRSA_CRL_DAYS="$cert_expire" "$easyrsa" gen-crl
+cp "$pki/dh.pem" "$new/dh.pem"
+
+# Cross-sign the new CA with the old one, for units that trust only the old CA.
+# Same subject and serial as the new CA, so it matches the issuer field of new certificates.
+cat > "$new/cross.ext" <<EOF
+basicConstraints = critical, CA:TRUE
+keyUsage = cRLSign, keyCertSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+EOF
+openssl x509 -x509toreq -in "$new/ca.crt" -key "$new/private/ca.key" -out "$new/cross.csr"
+openssl x509 -req -in "$new/cross.csr" -CA "$pki/ca.crt" -CAkey "$pki/private/ca.key" \
+    -set_serial "0x$(openssl x509 -in "$new/ca.crt" -noout -serial | cut -d= -f2)" -days "$cert_expire" -sha256 \
+    -extfile "$new/cross.ext" -out "$new/cross.crt"
+rm -f "$new/cross.csr" "$new/cross.ext"
+
+mv "$pki" "$legacy"
+mv "$new" "$pki"
+mv "$pki/cross.crt" "$legacy/cross.crt"
+write_bundles
+echo "[rotate-pki] done: old CA kept in $legacy until all units have registered again"
