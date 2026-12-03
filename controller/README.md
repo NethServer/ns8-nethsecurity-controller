@@ -212,6 +212,27 @@ they register.
 Renewing the CA re-issues every certificate, so connected units drop and
 reconnect.
 
+### Key size
+
+New keys are RSA 3072 (`EASYRSA_KEY_SIZE`): CA, server and unit
+certificates. DH parameters are 3072 bit.
+
+A PKI made by an older release has an RSA 2048 CA. At the first start the VPN
+container moves it to RSA 3072 (`rotate-pki`):
+
+1. It builds a new CA with the same name, a new server certificate and a new
+   certificate and key for every unit that is not revoked.
+2. The old PKI moves to `pki-legacy`. The server trusts both CAs (`capath`),
+   checks both revocation lists, and sends the new CA cross-signed by the old
+   one (`extra-certs`). Units that still have the old CA and certificate keep
+   connecting.
+3. A unit gets the new CA, certificate and key the next time it registers,
+   e.g. when `ns-plug` restarts.
+4. Deleting a unit revokes its certificate in both PKIs.
+
+When every unit has registered again, remove `pki-legacy` and restart the VPN
+container to stop trusting the old CA.
+
 ## Environment configuration
 
 The following environment variables can be used to configure the containers:
