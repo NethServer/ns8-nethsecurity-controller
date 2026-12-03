@@ -85,7 +85,6 @@ for crt in "$pki"/issued/*.crt; do
 done
 
 EASYRSA_CRL_DAYS="$cert_expire" "$easyrsa" gen-crl
-cp "$pki/dh.pem" "$new/dh.pem"
 
 # Cross-sign the new CA with the old one, for units that trust only the old CA.
 # Same subject and serial as the new CA, so it matches the issuer field of new certificates.
