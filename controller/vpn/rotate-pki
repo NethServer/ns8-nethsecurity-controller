@@ -1,7 +1,7 @@
 #!/bin/sh
 
 #
-# Move a PKI with RSA keys below 3072 bit to a new RSA 3072 CA. Run it by
+# Move a PKI with RSA keys below 4096 bit to a new RSA 4096 CA. Run it by
 # hand in the vpn container, then restart the container. The old PKI stays
 # in pki-legacy: the server keeps trusting it and sends the new CA
 # cross-signed by the old one, so units with the old CA and certificate keep
@@ -20,7 +20,7 @@ cn=${OVPN_CN:-nethsec}
 cert_expire=3650 # 10 years
 
 export EASYRSA_BATCH=1
-export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-3072}
+export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-4096}
 
 # Finish a swap cut short by a crash
 if [ ! -d "$pki" ] && [ -d "$legacy" ] && [ -f "$new/ca.crt" ]; then
