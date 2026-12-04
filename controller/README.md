@@ -214,13 +214,13 @@ reconnect.
 
 ### Key size
 
-New keys are RSA 3072 (`EASYRSA_KEY_SIZE`): CA, server and unit
+New keys are RSA 4096 (`EASYRSA_KEY_SIZE`): CA, server and unit
 certificates. The VPN server accepts only TLS 1.3, so there are no DH
 parameters: the key exchange is ECDHE, hybrid with ML-KEM (`X25519MLKEM768`)
 when the unit supports it.
 
 A PKI made by an older release has an RSA 2048 CA. An update does not change
-it. To move it to RSA 3072, run `rotate-pki` by hand and restart the VPN
+it. To move it to RSA 4096, run `rotate-pki` by hand and restart the VPN
 container in the same command: until the restart, the running server does not
 know the new PKI.
 
@@ -228,7 +228,7 @@ know the new PKI.
 runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki && systemctl --user restart vpn'
 ```
 
-`rotate-pki` does nothing if the CA is already RSA 3072. It takes about 0.35 s
+`rotate-pki` does nothing if the CA is already RSA 4096. It takes about 0.35 s
 per unit. If it is cut short, run the command again: the VPN does not start
 until it completes. What it does:
 

@@ -614,7 +614,7 @@ func DeleteUnit(c *gin.Context) {
 }
 
 // EasyRSAKeySize is the RSA key size of new unit certificates; easy-rsa defaults to 2048
-const EasyRSAKeySize = "3072"
+const EasyRSAKeySize = "4096"
 
 // revokeLegacyCert revokes the unit certificate issued by the old CA, kept
 // trusted by the VPN server until every unit has moved to the new CA

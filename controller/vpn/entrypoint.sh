@@ -14,7 +14,7 @@ pki=/etc/openvpn/pki
 legacy=/etc/openvpn/pki-legacy
 
 # easy-rsa defaults to RSA 2048
-export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-3072}
+export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-4096}
 
 if [ ! -f $pki/ca.crt ] && [ ! -d $legacy ]; then
     cd /etc/openvpn
