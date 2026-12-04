@@ -212,6 +212,39 @@ they register.
 Renewing the CA re-issues every certificate, so connected units drop and
 reconnect.
 
+### Key size
+
+New keys are RSA 4096 (`EASYRSA_KEY_SIZE`): CA, server and unit
+certificates. The VPN server accepts only TLS 1.3, so there are no DH
+parameters: the key exchange is ECDHE, hybrid with ML-KEM (`X25519MLKEM768`)
+when the unit supports it.
+
+A PKI made by an older release has an RSA 2048 CA. An update does not change
+it. To move it to RSA 4096, run `rotate-pki` by hand and restart the VPN
+container in the same command: until the restart, the running server does not
+know the new PKI.
+
+```
+runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki && systemctl --user restart vpn'
+```
+
+`rotate-pki` does nothing if the CA is already RSA 4096. It takes about 0.35 s
+per unit. If it is cut short, run the command again: the VPN does not start
+until it completes. What it does:
+
+1. It builds a new CA with the same name, a new server certificate and a new
+   certificate and key for every unit that is not revoked.
+2. The old PKI moves to `pki-legacy`. The server trusts both CAs (`capath`),
+   checks both revocation lists, and sends the new CA cross-signed by the old
+   one (`extra-certs`). Units that still have the old CA and certificate keep
+   connecting.
+3. A unit gets the new CA, certificate and key the next time it registers,
+   e.g. when `ns-plug` restarts.
+4. Deleting a unit revokes its certificate in both PKIs.
+
+When every unit has registered again, remove `pki-legacy` and restart the VPN
+container to stop trusting the old CA.
+
 ## Environment configuration
 
 The following environment variables can be used to configure the containers:
