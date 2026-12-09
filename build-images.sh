@@ -13,7 +13,7 @@ alloy_image="docker.io/grafana/alloy:v1.22.0"
 loki_image="docker.io/grafana/loki:3.7.11"
 prometheus_image="docker.io/prom/prometheus:v3.16.0"
 grafana_image="docker.io/grafana/grafana:13.3.2"
-timescale_image="docker.io/timescale/timescaledb:2.23.1-pg16"
+timescale_image="docker.io/timescale/timescaledb:2.32.2-pg16"
 
 # Build controller service images
 for service in vpn api ui proxy; do
