@@ -280,6 +280,7 @@ func AddUnit(c *gin.Context) {
 		"EASYRSA_BATCH=1",
 		"EASYRSA_REQ_CN="+jsonRequest.UnitId,
 		"EASYRSA_PKI="+configuration.Config.OpenVPNPKIDir,
+		"EASYRSA_KEY_SIZE="+EasyRSAKeySize,
 	)
 
 	// Print the executed command for debug
@@ -584,6 +585,8 @@ func DeleteUnit(c *gin.Context) {
 		logs.Logs.Println("[ERROR][DeleteUnit] cannot renew certificate revocation list for: " + unitId + " - " + err.Error())
 	}
 
+	revokeLegacyCert(unitId)
+
 	// delete traefik conf
 	if _, err := os.Stat(configuration.Config.OpenVPNProxyDir + "/" + unitId + ".yaml"); err == nil {
 		errDeleteProxy := os.Remove(configuration.Config.OpenVPNProxyDir + "/" + unitId + ".yaml")
@@ -608,6 +611,51 @@ func DeleteUnit(c *gin.Context) {
 		Message: "unit deleted successfully",
 		Data:    "",
 	}))
+}
+
+// EasyRSAKeySize is the RSA key size of new unit certificates; easy-rsa defaults to 2048
+const EasyRSAKeySize = "4096"
+
+// revokeLegacyCert revokes the unit certificate issued by the old CA, kept
+// trusted by the VPN server until every unit has moved to the new CA
+func revokeLegacyCert(unitId string) {
+	pkiDir := configuration.Config.OpenVPNPKIDir
+	legacyDir := pkiDir + "-legacy"
+	if _, err := os.Stat(legacyDir + "/ca.crt"); err != nil {
+		return
+	}
+	env := append(os.Environ(), "EASYRSA_BATCH=1", "EASYRSA_PKI="+legacyDir, "EASYRSA_CRL_DAYS=3650")
+	cmdRevoke := exec.Command(configuration.Config.EasyRSAPath, "revoke", unitId)
+	cmdRevoke.Env = env
+	if err := cmdRevoke.Run(); err != nil {
+		// units added after the rotation have no old certificate
+		logs.Logs.Println("[INFO][DeleteUnit] no old CA certificate revoked for: " + unitId + " - " + err.Error())
+	}
+	cmdGen := exec.Command(configuration.Config.EasyRSAPath, "gen-crl")
+	cmdGen.Env = env
+	if err := cmdGen.Run(); err != nil {
+		logs.Logs.Println("[ERROR][DeleteUnit] cannot renew old CA revocation list for: " + unitId + " - " + err.Error())
+	}
+	if err := writeCRLBundle(pkiDir+"/crl.pem", legacyDir+"/crl.pem", legacyDir+"/crl-bundle.pem"); err != nil {
+		logs.Logs.Println("[ERROR][DeleteUnit] cannot write revocation list bundle for: " + unitId + " - " + err.Error())
+	}
+}
+
+// writeCRLBundle joins the revocation lists of the new and old CA in the file the VPN server reads
+func writeCRLBundle(crl string, legacyCRL string, bundle string) error {
+	var data []byte
+	for _, f := range []string{crl, legacyCRL} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		data = append(data, b...)
+	}
+	tmp := bundle + ".tmp"
+	if err := os.WriteFile(tmp, data, 0644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, bundle)
 }
 
 func ListConnectedUnits() ([]string, error) {
