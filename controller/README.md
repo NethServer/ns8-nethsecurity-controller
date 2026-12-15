@@ -239,11 +239,58 @@ until it completes. What it does:
    one (`extra-certs`). Units that still have the old CA and certificate keep
    connecting.
 3. A unit gets the new CA, certificate and key the next time it registers,
-   e.g. when `ns-plug` restarts.
+   that is when `ns-plug` restarts: a reboot, an image or package update. It
+   does not get them when the VPN reconnects. Each connection records the
+   certificate the unit uses in `pki-legacy/seen`.
 4. Deleting a unit revokes its certificate in both PKIs.
 
-When every unit has registered again, remove `pki-legacy` and restart the VPN
-container to stop trusting the old CA.
+Rotate the controller first, then update the units: a unit that registers
+before the rotation gets the old certificate again.
+
+While the old PKI is in place, the server still trusts the old CA. To check
+whether it can go, print the rotation status as JSON:
+
+```
+runagent -m nethsecurity-controller1 podman exec vpn rotate-pki --status
+```
+
+```json
+{
+  "can_finish": false,
+  "message": "2 units have not connected with a new certificate yet: they get it when ns-plug restarts, e.g. after a reboot or an update",
+  "rotation_in_progress": true,
+  "ca_key_bits": 4096,
+  "legacy_ca_key_bits": 2048,
+  "units": { "total": 3, "migrated": 1, "legacy": 1, "not_seen": 1 },
+  "legacy_units": [
+    { "unit_id": "<uuid>", "name": "fw-milano", "key_bits": 2048, "last_seen": "2026-12-15T10:27:51Z" }
+  ],
+  "not_seen_units": [
+    { "unit_id": "<uuid>", "name": "fw-roma", "key_bits": 2048 }
+  ]
+}
+```
+
+- `can_finish`: `true` when every unit has connected with a certificate of the
+  new CA since the rotation.
+- `legacy_units`: units whose last connection used an old certificate, with its
+  key size and the time of that connection. Restart `ns-plug` on them, or
+  update or reboot them.
+- `not_seen_units`: units that have not connected since the rotation, so their
+  certificate is unknown. A unit that is gone for good blocks the finish until
+  it is deleted from the controller.
+
+When `can_finish` is `true`, remove the old PKI and restart the VPN container
+to stop trusting the old CA:
+
+```
+runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki --finish && systemctl --user restart vpn'
+```
+
+`rotate-pki --finish` removes `pki-legacy` only when `--status` allows it.
+Otherwise it prints the status, exits with code 1 and the VPN container does
+not restart. Removing `pki-legacy` by hand skips this check: a unit that still
+has the old CA and certificate can no longer connect until it registers again.
 
 ## Environment configuration
 

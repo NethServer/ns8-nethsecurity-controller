@@ -5,11 +5,24 @@
 # hand in the vpn container, then restart the container. The old PKI stays
 # in pki-legacy: the server keeps trusting it and sends the new CA
 # cross-signed by the old one, so units with the old CA and certificate keep
-# connecting. A unit gets the new CA,
-# certificate and key the next time ns-plug registers.
+# connecting. A unit gets the new CA, certificate and key the next time
+# ns-plug registers.
+#
+#   rotate-pki           rotate the PKI
+#   rotate-pki --status  print as JSON whether the old PKI can be removed, and
+#                        which units have not connected with a new certificate
+#   rotate-pki --finish  remove the old PKI if --status allows it; restart the
+#                        container afterwards
 #
 
 set -e
+
+case "${1:-}" in
+    "") mode=rotate ;;
+    --status) mode=status ;;
+    --finish) mode=finish ;;
+    *) echo "usage: rotate-pki [--status|--finish]" >&2; exit 2 ;;
+esac
 
 easyrsa=${EASYRSA_BIN:-/usr/share/easy-rsa/easyrsa}
 dir=${OVPN_DIR:-/etc/openvpn}
@@ -28,6 +41,122 @@ if [ ! -d "$pki" ] && [ -d "$legacy" ] && [ -f "$new/ca.crt" ]; then
 fi
 if [ -d "$legacy" ] && [ -f "$pki/cross.crt" ]; then
     mv "$pki/cross.crt" "$legacy/cross.crt"
+fi
+
+key_bits() {
+    openssl x509 -in "$1" -noout -text 2>/dev/null | sed -n 's/.*Public-Key: (\([0-9]*\) bit).*/\1/p'
+}
+
+# A serial as the new PKI index lists it: upper case hex, no separators, no leading zeros
+norm_serial() {
+    echo "$1" | tr -d ':' | tr 'abcdef' 'ABCDEF' | sed 's/^0*//'
+}
+
+# handle-connection writes pki-legacy/seen/<unit>: the certificate serial of the
+# last connection, and its time. A unit has moved when that certificate comes from
+# the new CA: any other one, even an old one renewed before the rotation, is legacy.
+status() {
+    tmp=$(mktemp -d)
+    : > "$tmp/units"
+    : > "$tmp/names"
+    if [ -d "$legacy" ]; then
+        if [ -f "$dir/conf.env" ]; then
+            (
+                . "$dir/conf.env"
+                PGCONNECT_TIMEOUT=5 psql "$REPORT_DB_URI" -t -A -F "$(printf '\t')" -c "SELECT uuid, name FROM units"
+            ) > "$tmp/names" 2>/dev/null || : > "$tmp/names"
+        fi
+        for crt in "$legacy"/issued/*.crt; do
+            [ -e "$crt" ] || continue
+            id=$(basename "$crt" .crt)
+            [ "$id" != "server" ] || continue
+            # deleted since the rotation: revoked in both PKIs
+            [ -f "$pki/issued/$id.crt" ] || continue
+            seen=""
+            last_seen=""
+            if [ -f "$legacy/seen/$id" ]; then
+                read -r seen last_seen < "$legacy/seen/$id" || true
+            fi
+            if [ -z "$seen" ]; then
+                state=not_seen
+                bits=$(key_bits "$crt")
+            elif awk -F '\t' -v s="$(norm_serial "$seen")" -v subject="/CN=$id" \
+                '$1 == "V" && $6 == subject { sub(/^0+/, "", $4); if (toupper($4) == s) found = 1 } END { exit !found }' \
+                "$pki/index.txt"; then
+                state=migrated
+                bits=$(key_bits "$pki/issued/$id.crt")
+            else
+                state=legacy
+                bits=$(key_bits "$crt")
+            fi
+            printf '%s\t%s\t%s\t%s\n' "$id" "$state" "$bits" "$last_seen" >> "$tmp/units"
+        done
+    fi
+
+    if [ -d "$legacy" ]; then rotation=true; else rotation=false; fi
+    legacy_ca_bits=""
+    [ ! -f "$legacy/ca.crt" ] || legacy_ca_bits=$(key_bits "$legacy/ca.crt")
+
+    jq -n \
+        --argjson rotation "$rotation" \
+        --arg ca_bits "$(key_bits "$pki/ca.crt")" \
+        --arg legacy_ca_bits "$legacy_ca_bits" \
+        --argjson wanted_bits "$EASYRSA_KEY_SIZE" \
+        --rawfile units "$tmp/units" \
+        --rawfile names "$tmp/names" '
+        def num: if . == "" then null else tonumber end;
+        def rows: split("\n") | map(select(length > 0) | split("\t"));
+        ($names | rows | map({key: .[0], value: .[1]}) | from_entries) as $n
+        | ($units | rows | map({
+            unit_id: .[0],
+            name: ($n[.[0]] // "" | if . == "" then null else . end),
+            state: .[1],
+            key_bits: (.[2] | num),
+            last_seen: (if (.[3] // "") == "" then null else .[3] end)
+          })) as $all
+        | ($all | map(select(.state == "legacy") | del(.state))) as $old
+        | ($all | map(select(.state == "not_seen") | del(.state, .last_seen))) as $unseen
+        | ($rotation and ($old | length) == 0 and ($unseen | length) == 0) as $can
+        | ($ca_bits | num) as $ca
+        | {
+            can_finish: $can,
+            message: (
+              if ($rotation | not) then
+                (if $ca != null and $ca < $wanted_bits
+                 then "The CA key is RSA \($ca) bit: run rotate-pki to move the PKI to RSA \($wanted_bits)"
+                 else "No PKI rotation in progress: nothing to finish" end)
+              elif $can then "Every unit connects with a new certificate: run rotate-pki --finish to remove the old PKI"
+              else "\(($old | length) + ($unseen | length)) units have not connected with a new certificate yet: they get it when ns-plug restarts, e.g. after a reboot or an update"
+              end),
+            rotation_in_progress: $rotation,
+            ca_key_bits: $ca,
+            legacy_ca_key_bits: ($legacy_ca_bits | num),
+            units: {
+              total: ($all | length),
+              migrated: ($all | map(select(.state == "migrated")) | length),
+              legacy: ($old | length),
+              not_seen: ($unseen | length)
+            },
+            legacy_units: $old,
+            not_seen_units: $unseen
+          }'
+    rm -rf "$tmp"
+}
+
+if [ "$mode" = status ]; then
+    status
+    exit 0
+fi
+
+if [ "$mode" = finish ]; then
+    out=$(status)
+    if [ "$(echo "$out" | jq -r .can_finish)" != true ]; then
+        echo "$out"
+        exit 1
+    fi
+    rm -rf "$legacy"
+    jq -n '{finished: true, message: "Old PKI removed: restart the vpn container to stop trusting the old CA"}'
+    exit 0
 fi
 
 [ -f "$pki/ca.crt" ] || exit 0
@@ -105,4 +234,4 @@ mv "$pki" "$legacy"
 mv "$new" "$pki"
 mv "$pki/cross.crt" "$legacy/cross.crt"
 write_bundles
-echo "[rotate-pki] done: old CA kept in $legacy until all units have registered again"
+echo "[rotate-pki] done: old CA kept in $legacy until every unit connects with a new certificate, see rotate-pki --status"
