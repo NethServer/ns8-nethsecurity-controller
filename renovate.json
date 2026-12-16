@@ -28,11 +28,18 @@
       "groupName": "TimescaleDB"
     },
     {
-      "matchDepNames": [
-        "NethServer/nethsecurity-ui"
+      "description": "Automerge minor updates of controller/ dependencies, covered by the API and smoke tests. TimescaleDB stays manual since its update migrates existing data",
+      "matchFileNames": [
+        "controller/**"
       ],
-      "matchUpdateTypes": "minor",
-      "automerge": false
+      "matchDepNames": [
+        "!timescale/timescaledb",
+        "!docker.io/timescale/timescaledb"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "automerge": true
     }
   ]
 }
