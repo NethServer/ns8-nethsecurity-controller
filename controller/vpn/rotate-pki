@@ -13,6 +13,8 @@
 #                        which units have not connected with a new certificate
 #   rotate-pki --finish  remove the old PKI if --status allows it; restart the
 #                        container afterwards
+#   rotate-pki --recover complete a rotation cut short; the container runs it
+#                        at every start
 #
 
 set -e
@@ -21,7 +23,8 @@ case "${1:-}" in
     "") mode=rotate ;;
     --status) mode=status ;;
     --finish) mode=finish ;;
-    *) echo "usage: rotate-pki [--status|--finish]" >&2; exit 2 ;;
+    --recover) mode=recover ;;
+    *) echo "usage: rotate-pki [--status|--finish|--recover]" >&2; exit 2 ;;
 esac
 
 easyrsa=${EASYRSA_BIN:-/usr/share/easy-rsa/easyrsa}
@@ -172,6 +175,15 @@ write_bundles() {
     cat "$pki/crl.pem" "$legacy/crl.pem" > "$legacy/crl-bundle.pem.tmp"
     mv "$legacy/crl-bundle.pem.tmp" "$legacy/crl-bundle.pem"
 }
+
+# The swap is complete, but the bundles may be missing if the rotation stopped before writing them
+if [ "$mode" = recover ]; then
+    if [ -d "$legacy" ] && { [ ! -f "$legacy/capath/$(openssl x509 -in "$legacy/ca.crt" -noout -hash).1" ] || [ ! -f "$legacy/crl-bundle.pem" ]; }; then
+        write_bundles
+        echo "[rotate-pki] completed a rotation cut short"
+    fi
+    exit 0
+fi
 
 ca_text=$(openssl x509 -in "$pki/ca.crt" -noout -text)
 ca_bits=$(echo "$ca_text" | sed -n 's/.*Public-Key: (\([0-9]*\) bit).*/\1/p')

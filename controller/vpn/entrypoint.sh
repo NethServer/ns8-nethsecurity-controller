@@ -16,6 +16,9 @@ legacy=/etc/openvpn/pki-legacy
 # easy-rsa defaults to RSA 2048
 export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-4096}
 
+# complete a PKI rotation cut short, before reading the PKI
+/usr/local/bin/rotate-pki --recover
+
 if [ ! -f $pki/ca.crt ] && [ ! -d $legacy ]; then
     cd /etc/openvpn
     EASYRSA_BATCH=1 /usr/share/easy-rsa/easyrsa init-pki

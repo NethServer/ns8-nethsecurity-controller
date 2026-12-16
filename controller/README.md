@@ -228,9 +228,20 @@ know the new PKI.
 runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki && systemctl --user restart vpn'
 ```
 
-`rotate-pki` does nothing if the CA is already RSA 4096. It takes about 0.35 s
-per unit. If it is cut short, run the command again: the VPN does not start
-until it completes. What it does:
+The commands, all run in the VPN container:
+
+| Command | What it does |
+| --- | --- |
+| `rotate-pki` | Starts the rotation. Does nothing if the CA is already RSA 4096. |
+| `rotate-pki --status` | Prints the rotation status as JSON, see below. |
+| `rotate-pki --finish` | Removes the old PKI, only when `--status` allows it. Otherwise exits with code 1. |
+| `rotate-pki --recover` | Completes a rotation cut short while it swaps the PKIs. The container runs it at every start, so there is no need to run it by hand; it does nothing if there is no rotation to complete. |
+
+`rotate-pki` takes about 0.35 s per unit. If it is cut short while it issues
+the certificates, the PKI in use is untouched and the VPN keeps working with
+it: run the command again to resume. If it is cut short while it swaps the
+PKIs, restart the VPN container: `rotate-pki --recover` completes the swap
+when it starts. What `rotate-pki` does:
 
 1. It builds a new CA with the same name, a new server certificate and a new
    certificate and key for every unit that is not revoked.
@@ -242,7 +253,9 @@ until it completes. What it does:
    that is when `ns-plug` restarts: a reboot, an image or package update. It
    does not get them when the VPN reconnects. Each connection records the
    certificate the unit uses in `pki-legacy/seen`.
-4. Deleting a unit revokes its certificate in both PKIs.
+4. A unit added during the rotation gets a certificate of the new CA, and
+   counts as migrated from its first connection.
+5. Deleting a unit revokes its certificate in both PKIs.
 
 Rotate the controller first, then update the units: a unit that registers
 before the rotation gets the old certificate again.
