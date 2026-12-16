@@ -40,6 +40,13 @@
         "minor"
       ],
       "automerge": true
+    },
+    {
+      "description": "In-house release, no need to wait for it to settle",
+      "matchDepNames": [
+        "NethServer/nethsecurity-ui"
+      ],
+      "minimumReleaseAge": null
     }
   ]
 }
