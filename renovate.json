@@ -20,6 +20,14 @@
   ],
   "packageRules": [
     {
+      "description": "build-images.sh drops the docker.io prefix from the depName, the other pins keep it",
+      "matchDepNames": [
+        "timescale/timescaledb",
+        "docker.io/timescale/timescaledb"
+      ],
+      "groupName": "TimescaleDB"
+    },
+    {
       "matchDepNames": [
         "NethServer/nethsecurity-ui"
       ],
