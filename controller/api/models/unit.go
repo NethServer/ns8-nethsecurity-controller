@@ -48,6 +48,16 @@ type UnitInfo struct {
 	APIVersion       string `json:"api_version"` // ns-api package
 	Description      string `json:"description"`
 	UIVersion        string `json:"ui_version"` // ns-ui package
+	// nil if the unit doesn't support automatic system updates or didn't send them
+	AutomaticSystemUpdates *AutomaticSystemUpdates `json:"automatic_system_updates,omitempty"`
+}
+
+type AutomaticSystemUpdates struct {
+	Enabled   bool   `json:"enabled"`
+	Days      []int  `json:"days"` // 0 (Sunday) to 6 (Saturday)
+	Hour      int    `json:"hour"`
+	Timezone  string `json:"timezone"`
+	HAEnabled bool   `json:"ha_enabled"`
 }
 
 type CheckSystemUpdate struct {
