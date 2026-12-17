@@ -220,90 +220,33 @@ parameters: the key exchange is ECDHE, hybrid with ML-KEM (`X25519MLKEM768`)
 when the unit supports it.
 
 A PKI made by an older release has an RSA 2048 CA. An update does not change
-it. To move it to RSA 4096, run `rotate-pki` by hand and restart the VPN
-container in the same command: until the restart, the running server does not
-know the new PKI.
+it. To replace it with an RSA 4096 one, run `rotate-pki` by hand and restart
+the VPN container in the same command: until the restart, the running server
+does not know the new PKI.
 
 ```
 runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki && systemctl --user restart vpn'
 ```
 
-The commands, all run in the VPN container:
+`rotate-pki` does nothing if the CA is already RSA 4096. Otherwise:
 
-| Command | What it does |
-| --- | --- |
-| `rotate-pki` | Starts the rotation. Does nothing if the CA is already RSA 4096. |
-| `rotate-pki --status` | Prints the rotation status as JSON, see below. |
-| `rotate-pki --finish` | Removes the old PKI, only when `--status` allows it. Otherwise exits with code 1. |
-| `rotate-pki --recover` | Completes a rotation cut short while it swaps the PKIs. The container runs it at every start, so there is no need to run it by hand; it does nothing if there is no rotation to complete. |
+1. It builds a new CA, a new server certificate and a new certificate and key
+   for every unit that is not revoked. It takes about 0.35 s per unit.
+2. It replaces the old PKI with the new one and removes the old PKI.
+3. After the restart, units still have the old CA and certificate, so they
+   cannot connect. From NethSecurity 8.7.0, OpenVPN on the unit gives up after
+   5 failed connections, then `ns-plug` starts again a minute later: the unit
+   registers and gets the new CA, certificate and key. Units connect again
+   about a minute after the restart.
+4. Units older than 8.7.0 do not restart `ns-plug` on their own: restart it by
+   hand (`/etc/init.d/ns-plug restart`) or reboot the unit, with direct access
+   to the unit, since the controller cannot reach it.
 
-`rotate-pki` takes about 0.35 s per unit. If it is cut short while it issues
-the certificates, the PKI in use is untouched and the VPN keeps working with
-it: run the command again to resume. If it is cut short while it swaps the
-PKIs, restart the VPN container: `rotate-pki --recover` completes the swap
-when it starts. What `rotate-pki` does:
-
-1. It builds a new CA with the same name, a new server certificate and a new
-   certificate and key for every unit that is not revoked.
-2. The old PKI moves to `pki-legacy`. The server trusts both CAs (`capath`),
-   checks both revocation lists, and sends the new CA cross-signed by the old
-   one (`extra-certs`). Units that still have the old CA and certificate keep
-   connecting.
-3. A unit gets the new CA, certificate and key the next time it registers,
-   that is when `ns-plug` restarts: a reboot, an image or package update. It
-   does not get them when the VPN reconnects. Each connection records the
-   certificate the unit uses in `pki-legacy/seen`.
-4. A unit added during the rotation gets a certificate of the new CA, and
-   counts as migrated from its first connection.
-5. Deleting a unit revokes its certificate in both PKIs.
-
-Rotate the controller first, then update the units: a unit that registers
-before the rotation gets the old certificate again.
-
-While the old PKI is in place, the server still trusts the old CA. To check
-whether it can go, print the rotation status as JSON:
-
-```
-runagent -m nethsecurity-controller1 podman exec vpn rotate-pki --status
-```
-
-```json
-{
-  "can_finish": false,
-  "message": "2 units have not connected with a new certificate yet: they get it when ns-plug restarts, e.g. after a reboot or an update",
-  "rotation_in_progress": true,
-  "ca_key_bits": 4096,
-  "legacy_ca_key_bits": 2048,
-  "units": { "total": 3, "migrated": 1, "legacy": 1, "not_seen": 1 },
-  "legacy_units": [
-    { "unit_id": "<uuid>", "name": "fw-milano", "key_bits": 2048, "last_seen": "2026-12-15T10:27:51Z" }
-  ],
-  "not_seen_units": [
-    { "unit_id": "<uuid>", "name": "fw-roma", "key_bits": 2048 }
-  ]
-}
-```
-
-- `can_finish`: `true` when every unit has connected with a certificate of the
-  new CA since the rotation.
-- `legacy_units`: units whose last connection used an old certificate, with its
-  key size and the time of that connection. Restart `ns-plug` on them, or
-  update or reboot them.
-- `not_seen_units`: units that have not connected since the rotation, so their
-  certificate is unknown. A unit that is gone for good blocks the finish until
-  it is deleted from the controller.
-
-When `can_finish` is `true`, remove the old PKI and restart the VPN container
-to stop trusting the old CA:
-
-```
-runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki --finish && systemctl --user restart vpn'
-```
-
-`rotate-pki --finish` removes `pki-legacy` only when `--status` allows it.
-Otherwise it prints the status, exits with code 1 and the VPN container does
-not restart. Removing `pki-legacy` by hand skips this check: a unit that still
-has the old CA and certificate can no longer connect until it registers again.
+If `rotate-pki` is cut short while it issues the certificates, the PKI in use
+is untouched and the VPN keeps working with it: run the command again to
+resume. If it is cut short while it swaps the PKIs, restart the VPN container:
+`rotate-pki --recover`, which the container runs at every start, completes
+the swap. It does nothing if there is no swap to complete.
 
 ## Environment configuration
 
