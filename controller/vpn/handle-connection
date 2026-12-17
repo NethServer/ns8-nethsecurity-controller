@@ -5,12 +5,6 @@ source /etc/openvpn/conf.env
 # Send output to stdout to avoid flooding the logs
 /usr/bin/psql $REPORT_DB_URI -c "UPDATE units SET vpn_connected_since = NOW() WHERE uuid = '$common_name';" > /dev/null
 
-# During a PKI rotation, record the certificate the unit connects with: see rotate-pki --status
-if [ -d /etc/openvpn/pki-legacy ] && [ -n "$tls_serial_hex_0" ]; then
-  mkdir -p /etc/openvpn/pki-legacy/seen
-  echo "$tls_serial_hex_0 $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "/etc/openvpn/pki-legacy/seen/$common_name"
-fi
-
 # Dynamically assign VPN IP address
 tmp_config=$1
 if [ -z "$tmp_config" ]; then
