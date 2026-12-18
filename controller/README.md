@@ -220,31 +220,38 @@ parameters: the key exchange is ECDHE, hybrid with ML-KEM (`X25519MLKEM768`)
 when the unit supports it.
 
 A PKI made by an older release has an RSA 2048 CA. An update does not change
-it. To replace it with an RSA 4096 one, run `rotate-pki` by hand and restart
-the VPN container in the same command: until the restart, the running server
-does not know the new PKI.
+it. To replace it with an RSA 4096 one, run the `rotate-pki` action of the
+module:
 
 ```
-runagent -m nethsecurity-controller1 bash -c 'podman exec vpn rotate-pki && systemctl --user restart vpn'
+api-cli run module/nethsecurity-controller1/rotate-pki
 ```
 
-`rotate-pki` does nothing if the CA is already RSA 4096. Otherwise:
+The action runs the `rotate-pki` script in the vpn container. The script exits
+3, and the action does nothing else, if the CA is already RSA 4096. Otherwise:
 
 1. It builds a new CA, a new server certificate and a new certificate and key
-   for every unit that is not revoked. It takes about 0.35 s per unit.
+   for every unit that is not revoked. It takes about 1 s per unit. Meanwhile the running server keeps the old PKI in
+   memory: the controller keeps working and units stay connected.
 2. It replaces the old PKI with the new one and removes the old PKI.
-3. After the restart, units still have the old CA and certificate, so they
-   cannot connect. From NethSecurity 8.7.0, OpenVPN on the unit gives up after
-   5 failed connections, then `ns-plug` starts again a minute later: the unit
-   registers and gets the new CA, certificate and key. Units connect again
-   about a minute after the restart.
-4. Units older than 8.7.0 do not restart `ns-plug` on their own: restart it by
+3. The action restarts the vpn service, so the server loads the new PKI. The
+   restart stops the whole pod: units lose the connection and the web
+   interface is not reachable for about 30 seconds.
+4. Units still have the old CA and certificate, so they cannot connect. From
+   NethSecurity 8.7.0, OpenVPN on the unit gives up after 5 failed
+   connections, then `ns-plug` starts again a minute later: the unit registers
+   and gets the new CA, certificate and key. Units connect again about a
+   minute after the restart.
+5. Units older than 8.7.0 do not restart `ns-plug` on their own: restart it by
    hand (`/etc/init.d/ns-plug restart`) or reboot the unit, with direct access
    to the unit, since the controller cannot reach it.
 
+Don't add units while the action runs: the certificate of a new unit goes to
+the old PKI, which is removed. Remove the unit and add it again.
+
 If `rotate-pki` is cut short while it issues the certificates, the PKI in use
-is untouched and the VPN keeps working with it: run the command again to
-resume. If it is cut short while it swaps the PKIs, restart the VPN container:
+is untouched and the VPN keeps working with it: run the action again to
+resume. If it is cut short while it swaps the PKIs, restart the VPN service:
 `rotate-pki --recover`, which the container runs at every start, completes
 the swap. It does nothing if there is no swap to complete.
 

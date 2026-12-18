@@ -3,15 +3,17 @@
 #
 # Replace a PKI with RSA keys below 4096 bit with a new RSA 4096 one: a new
 # CA, a new server certificate and a new certificate and key for every unit
-# that is not revoked. The old PKI is removed. Run it by hand in the vpn
-# container, then restart the container.
+# that is not revoked. The old PKI is removed. The rotate-pki action of the
+# module runs it and restarts the vpn service when the PKI was replaced.
 #
 # Units still have the old CA and certificate, so they can no longer connect.
 # From NethSecurity 8.7.0, ns-plug exits after 5 failed connections and procd
 # starts it again a minute later: the unit registers and gets the new CA,
 # certificate and key. Older units need ns-plug restarted by hand.
 #
-#   rotate-pki           replace the PKI
+#   rotate-pki           replace the PKI: exit 0 when the PKI was replaced
+#                        and the vpn service must restart, 3 when there was
+#                        nothing to do
 #   rotate-pki --recover complete a replacement cut short; the container runs
 #                        it at every start
 #
@@ -51,13 +53,13 @@ if [ -d "$pki" ] && [ -d "$old" ]; then
 fi
 
 [ "$mode" = rotate ] || exit 0
-[ -f "$pki/ca.crt" ] || exit 0
+[ -f "$pki/ca.crt" ] || exit 3
 
 ca_text=$(openssl x509 -in "$pki/ca.crt" -noout -text)
 ca_bits=$(echo "$ca_text" | sed -n 's/.*Public-Key: (\([0-9]*\) bit).*/\1/p')
 if ! echo "$ca_text" | grep -q 'rsaEncryption' || [ "${ca_bits:-0}" -ge "$EASYRSA_KEY_SIZE" ]; then
     echo "[rotate-pki] CA key is already RSA ${ca_bits} bit, nothing to do"
-    exit 0
+    exit 3
 fi
 
 echo "[rotate-pki] CA key is RSA $ca_bits bit, replacing the PKI with an RSA $EASYRSA_KEY_SIZE one"
@@ -94,4 +96,4 @@ EASYRSA_CRL_DAYS="$cert_expire" "$easyrsa" gen-crl
 mv "$pki" "$old"
 mv "$new" "$pki"
 rm -rf "$old"
-echo "[rotate-pki] done: restart the vpn container. Units get the new certificate when ns-plug restarts: on its own from NethSecurity 8.7.0, by hand on older releases"
+echo "[rotate-pki] done: restart the vpn service. Units get the new certificate when ns-plug restarts: on its own from NethSecurity 8.7.0, by hand on older releases"
