@@ -80,6 +80,17 @@ The action rejects both, as well as netmasks outside `/20`-`/24`.
 Add `"force": true` to skip these checks and allow netmasks wider than `/20`, `/24` is still the limit: units that lost the connection **must be removed and added again**.
 The action stops the controller, creates the tun and the firewall rules again and starts the controller. Units reconnect on their own.
 
+### Move the VPN PKI to RSA 4096
+
+New controllers create the VPN PKI with RSA 4096 keys, controllers installed before keep their RSA 2048 PKI after an update.
+Run `rotate-pki` to replace it:
+
+    api-cli run module/nethsecurity-controller1/rotate-pki
+
+The action replaces the PKI and restarts the VPN service, which restarts the whole controller pod: the web interface is not reachable for about 30 seconds.
+It does nothing, and restarts nothing, if the PKI is already RSA 4096.
+See [Key size](controller/README.md#key-size) for the details.
+
 ## Module overview
 
 The module is composed by the following systemd units:

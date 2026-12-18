@@ -10,12 +10,18 @@ tun=${OVPN_TUN:-tunsec}
 tun_mtu=${OVPN_TUN_MTU:-1500}
 mssfix=${OVPN_MSSFIX:-1450}
 max_clients=${OVPN_MAX_CLIENTS:-1024}
+pki=/etc/openvpn/pki
 
-if [ ! -f /etc/openvpn/pki/ca.crt ]; then
+# easy-rsa defaults to RSA 2048
+export EASYRSA_KEY_SIZE=${EASYRSA_KEY_SIZE:-4096}
+
+# complete a PKI rotation cut short, before reading the PKI
+/usr/local/bin/rotate-pki --recover
+
+if [ ! -f $pki/ca.crt ]; then
     cd /etc/openvpn
     EASYRSA_BATCH=1 /usr/share/easy-rsa/easyrsa init-pki
     EASYRSA_BATCH=1 EASYRSA_REQ_CN=$cn /usr/share/easy-rsa/easyrsa build-ca nopass
-    openssl dhparam -dsaparam -out pki/dh.pem 2048
     EASYRSA_BATCH=1 EASYRSA_CERT_EXPIRE=3650 EASYRSA_REQ_CN=$cn /usr/share/easy-rsa/easyrsa build-server-full server nopass
     EASYRSA_BATCH=1 EASYRSA_CRL_DAYS=3650 EASYRSA_REQ_CN=$cn /usr/share/easy-rsa/easyrsa gen-crl
     cd -
@@ -66,11 +72,13 @@ mssfix $mssfix
 
 tls-server
 remote-cert-tls server
-dh /etc/openvpn/pki/dh.pem
-ca /etc/openvpn/pki/ca.crt
-cert /etc/openvpn/pki/issued/server.crt
-key /etc/openvpn/pki/private/server.key
-crl-verify /etc/openvpn/pki/crl.pem
+# TLS 1.3 only: key exchange is always ECDHE (hybrid with ML-KEM when both ends support it), no DH file
+tls-version-min 1.3
+dh none
+ca $pki/ca.crt
+cert $pki/issued/server.crt
+key $pki/private/server.key
+crl-verify $pki/crl.pem
 
 client-connect /usr/local/bin/handle-connection
 client-disconnect /usr/local/bin/handle-disconnection

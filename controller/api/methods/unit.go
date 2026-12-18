@@ -280,6 +280,7 @@ func AddUnit(c *gin.Context) {
 		"EASYRSA_BATCH=1",
 		"EASYRSA_REQ_CN="+jsonRequest.UnitId,
 		"EASYRSA_PKI="+configuration.Config.OpenVPNPKIDir,
+		"EASYRSA_KEY_SIZE="+EasyRSAKeySize,
 	)
 
 	// Print the executed command for debug
@@ -609,6 +610,9 @@ func DeleteUnit(c *gin.Context) {
 		Data:    "",
 	}))
 }
+
+// EasyRSAKeySize is the RSA key size of new unit certificates; easy-rsa defaults to 2048
+const EasyRSAKeySize = "4096"
 
 func ListConnectedUnits() ([]string, error) {
 	return storage.ListConnectedUnits()
