@@ -64,28 +64,22 @@ fi
 
 echo "[rotate-pki] CA key is RSA $ca_bits bit, replacing the PKI with an RSA $EASYRSA_KEY_SIZE one"
 
-# Resume a replacement cut short while it issues the certificates, so a large
-# PKI finishes across runs. Until the swap, the server keeps using the old PKI.
-if [ ! -f "$new/ca.crt" ]; then
-    rm -rf "$new"
-    EASYRSA_PKI="$new" "$easyrsa" init-pki
-    EASYRSA_PKI="$new" EASYRSA_REQ_CN="$cn" "$easyrsa" build-ca nopass
-fi
+# Build the new PKI from scratch, discarding one left by a replacement cut
+# short. Until the swap, the server keeps using the old PKI.
+rm -rf "$new"
+EASYRSA_PKI="$new" "$easyrsa" init-pki
+EASYRSA_PKI="$new" EASYRSA_REQ_CN="$cn" "$easyrsa" build-ca nopass
 
 export EASYRSA_PKI="$new"
 export EASYRSA_CERT_EXPIRE="$cert_expire"
 
-if [ ! -f "$new/issued/server.crt" ]; then
-    EASYRSA_REQ_CN="$cn" "$easyrsa" build-server-full server nopass
-fi
+EASYRSA_REQ_CN="$cn" "$easyrsa" build-server-full server nopass
 
 # Revoked certificates are no longer in issued/
 for crt in "$pki"/issued/*.crt; do
     [ -e "$crt" ] || continue
     name=$(basename "$crt" .crt)
     [ "$name" != "server" ] || continue
-    [ ! -f "$new/issued/$name.crt" ] || continue
-    rm -f "$new/reqs/$name.req" "$new/private/$name.key"
     echo "[rotate-pki] issuing a new certificate for $name"
     EASYRSA_REQ_CN="$name" "$easyrsa" gen-req "$name" nopass
     "$easyrsa" sign-req client "$name"

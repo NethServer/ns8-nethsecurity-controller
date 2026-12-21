@@ -250,8 +250,9 @@ Don't add units while the action runs: the certificate of a new unit goes to
 the old PKI, which is removed. Remove the unit and add it again.
 
 If `rotate-pki` is cut short while it issues the certificates, the PKI in use
-is untouched and the VPN keeps working with it: run the action again to
-resume. If it is cut short while it swaps the PKIs, restart the VPN service:
+is untouched and the VPN keeps working with it: run the action again, it
+builds the new PKI from scratch from the certificates of the PKI in use. If it
+is cut short while it swaps the PKIs, restart the VPN service:
 `rotate-pki --recover`, which the container runs at every start, completes
 the swap. It does nothing if there is no swap to complete.
 
