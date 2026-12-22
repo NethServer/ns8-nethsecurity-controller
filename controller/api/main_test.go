@@ -682,6 +682,12 @@ func TestAddInfoAndGetRemoteInfo(t *testing.T) {
 		SSHPort:          22,
 		FQDN:             "test.example.com",
 		APIVersion:       "v1",
+		AutomaticSystemUpdates: &models.AutomaticSystemUpdates{
+			Enabled:  true,
+			Days:     []int{0, 6},
+			Hour:     3,
+			Timezone: "Europe/Rome",
+		},
 	}
 	infoBytes, _ := json.Marshal(info)
 	req := httptest.NewRequest("POST", "/ingest/info", bytes.NewBuffer(infoBytes))
@@ -715,6 +721,13 @@ func TestAddInfoAndGetRemoteInfo(t *testing.T) {
 	assert.Equal(t, float64(info.SSHPort), infoResp["ssh_port"])
 	assert.Equal(t, info.FQDN, infoResp["fqdn"])
 	assert.Equal(t, info.APIVersion, infoResp["api_version"])
+	assert.Equal(t, map[string]interface{}{
+		"enabled":    true,
+		"days":       []interface{}{float64(0), float64(6)},
+		"hour":       float64(3),
+		"timezone":   "Europe/Rome",
+		"ha_enabled": false,
+	}, infoResp["automatic_system_updates"])
 	ipaddress := jsonResponse["data"].(map[string]interface{})["ipaddress"].(string)
 	assert.True(t, strings.HasPrefix(ipaddress, "172.21.0"), "ipaddress should start with 172.21.0, got: %v", ipaddress)
 	netmask := jsonResponse["data"].(map[string]interface{})["netmask"].(string)
