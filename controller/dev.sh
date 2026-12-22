@@ -13,7 +13,7 @@ start_pod() {
     if ! ip link show dev tunsec > /dev/null 2>&1; then
         echo "Network device tunsec does not exist, create it using root privileges:"
         echo
-        echo "  ip tuntap add dev tunsec mod tun"
+        echo "  ip tuntap add dev tunsec mod tun user $(id -un)"
         echo "  ip addr add 172.21.0.1/16 dev tunsec"
         echo "  ip link set dev tunsec up"
         exit 1

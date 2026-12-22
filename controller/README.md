@@ -25,9 +25,9 @@ If you need a local development environment, you can use the `dev.sh` script to 
 First make sure to have [podman](https://podman.io/) installed on your server.
 Containers should run under non-root users, but first you need to configure the tun device and the user.
 
-As root, execute:
+As root, execute the following commands. Replace `controller` with the non-root user that runs the containers: recent kernels do not let it open a tun device without an owner.
 ```
-ip tuntap add dev tunsec mod tun
+ip tuntap add dev tunsec mod tun user controller
 ip addr add 172.21.0.1/16 dev tunsec
 ip link set dev tunsec up
 ```
