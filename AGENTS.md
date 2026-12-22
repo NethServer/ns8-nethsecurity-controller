@@ -71,7 +71,7 @@ The devcontainer (`.devcontainer/devcontainer.json`) builds from `ui/Containerfi
 NS8 modules are driven by numbered scripts per action/event, executed in numeric order; language is bash or Python depending on whether the step needs structured config/JSON handling:
 
 - `imageroot/actions/<action-name>/NNname` — e.g. `create-module/` (`10pip_install`, `20initialize`, `30set_prometheus_secret`, `40firewall`), `configure-module/` (`20configure`, `30subscription`, `70platform_info`, `80start_services`), `destroy-module/`, `get-configuration/`, `get-facts/`, `clone-module/`, `restore-module/`.
-- `validate-input.json` / `validate-output.json` alongside an action's scripts define its JSON Schema (also used to generate API docs via `build-apidoc.yml`, triggered on changes to these files).
+- `validate-input.json` / `validate-output.json` alongside an action's scripts define its JSON Schema.
 - `imageroot/update-module.d/` follows the same numbered convention for module updates; several entries are **symlinks back into `actions/`** to reuse scripts (e.g. `10pip_install -> ../actions/create-module/10pip_install`).
 - `imageroot/events/<event-name>/` — event handlers (e.g. `support-session-started/10add_support_user`), same numbering convention.
 - `imageroot/bin/` — standalone helper scripts invoked directly, not part of the action dispatch (`expand-grafana-config`, `expand-prometheus-config`, `module-cleanup-state`, `module-dump-state`).
@@ -94,4 +94,3 @@ Most workflows are thin wrappers around reusable workflows in `NethServer/ns8-gi
 - `publish-images.yml` — on push, runs `build-images.sh` via `publish-branch.yml@v1`; also runs `module-info.yml@v1` and (on stable/latest releases) `scan-with-trivy.yml@v1`.
 - `test-module.yml` — runs the Robot Framework suite after images publish, or manually via `workflow_dispatch`.
 - `controller-tests.yml` — Go API tests and `controller/test/smoke.sh`, on push/PR touching `controller/`.
-- `build-apidoc.yml` / `clean-apidoc.yml` — build/clean API docs from `validate-input.json`/`validate-output.json` changes.
