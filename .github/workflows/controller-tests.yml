@@ -54,7 +54,7 @@ jobs:
           sudo apt-get install -y podman buildah jq
       - name: Create tunsec device
         run: |
-          sudo ip tuntap add dev tunsec mod tun
+          sudo ip tuntap add dev tunsec mod tun user "$(id -un)"
           sudo ip addr add 172.21.0.1/16 dev tunsec
           sudo ip link set dev tunsec up
       - name: Run smoke test

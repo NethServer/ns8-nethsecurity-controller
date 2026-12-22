@@ -39,7 +39,7 @@ done
 if ! ip link show dev tunsec > /dev/null 2>&1; then
     echo "Error: tunsec network device does not exist"
     echo "Create it with:"
-    echo "  sudo ip tuntap add dev tunsec mod tun"
+    echo "  sudo ip tuntap add dev tunsec mod tun user $(id -un)"
     echo "  sudo ip addr add 172.21.0.1/16 dev tunsec"
     echo "  sudo ip link set dev tunsec up"
     exit 1

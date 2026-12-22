@@ -33,7 +33,7 @@ Version pins for all external images (`alloy_image`, `loki_image`, `prometheus_i
 Dev environment: `controller/dev.sh start|stop` runs a local pod with all services plus TimescaleDB and writes `api.env`. It needs a `tunsec` device, created once as root:
 
 ```bash
-sudo ip tuntap add dev tunsec mod tun
+sudo ip tuntap add dev tunsec mod tun user "$(id -un)"
 sudo ip addr add 172.21.0.1/16 dev tunsec
 sudo ip link set dev tunsec up
 ```
