@@ -2,7 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>NethServer/.github:ns8-automerge",
-    "customManagers:dockerfileVersions"
+    "customManagers:dockerfileVersions",
+    "schedule:weekly"
   ],
   "customManagers": [
     {
@@ -18,35 +19,88 @@
       ]
     }
   ],
+  "rebaseWhen": "auto",
+  "separateMinorPatch": false,
   "packageRules": [
     {
-      "description": "build-images.sh drops the docker.io prefix from the depName, the other pins keep it",
+      "description": "Controller services, covered by the API and smoke tests",
+      "matchFileNames": [
+        "controller/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Controller",
+      "automerge": true
+    },
+    {
+      "description": "Module UI npm packages, corepack and yarn",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Module UI",
+      "automerge": true
+    },
+    {
+      "description": "Node.js also builds nethsecurity-ui, keep all its pins in the module UI group",
+      "matchDepNames": [
+        "node"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Module UI",
+      "automerge": true
+    },
+    {
+      "description": "Monitoring images, only patches are automerged",
+      "matchDepNames": [
+        "grafana/alloy",
+        "grafana/loki",
+        "grafana/grafana",
+        "prom/prometheus"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Monitoring"
+    },
+    {
+      "description": "Keep patches in their own PR, a manual minor would hold them back. Can't be merged with the rule above: Renovate reads it before knowing the update type",
+      "matchDepNames": [
+        "grafana/alloy",
+        "grafana/loki",
+        "grafana/grafana",
+        "prom/prometheus"
+      ],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "In-house release, on its own and with no need to wait for the schedule or for it to settle",
+      "matchDepNames": [
+        "NethServer/nethsecurity-ui"
+      ],
+      "groupName": null,
+      "minimumReleaseAge": null,
+      "schedule": [
+        "at any time"
+      ]
+    },
+    {
+      "description": "Always manual since the update migrates existing data. build-images.sh drops the docker.io prefix from the depName, the other pins keep it",
       "matchDepNames": [
         "timescale/timescaledb",
         "docker.io/timescale/timescaledb"
       ],
-      "groupName": "TimescaleDB"
-    },
-    {
-      "description": "Automerge minor updates of controller/ dependencies, covered by the API and smoke tests. TimescaleDB stays manual since its update migrates existing data",
-      "matchFileNames": [
-        "controller/**"
-      ],
-      "matchDepNames": [
-        "!timescale/timescaledb",
-        "!docker.io/timescale/timescaledb"
-      ],
-      "matchUpdateTypes": [
-        "minor"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "In-house release, no need to wait for it to settle",
-      "matchDepNames": [
-        "NethServer/nethsecurity-ui"
-      ],
-      "minimumReleaseAge": null
+      "groupName": "TimescaleDB",
+      "automerge": false
     }
   ]
 }
