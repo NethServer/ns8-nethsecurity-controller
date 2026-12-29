@@ -1218,9 +1218,18 @@ Error example:
     "description": "This is my description",
     "api_version": "3.2.0-r1",
     "scheduled_update": -1,
-    "version_update": "NethSecurity 8-24.10.0-ns.1.6.0"
+    "version_update": "NethSecurity 8-24.10.0-ns.1.6.0",
+    "automatic_system_updates": {
+      "enabled": true,
+      "days": [0, 6],
+      "hour": 3,
+      "timezone": "Europe/Rome",
+      "ha_enabled": false
+    }
   }
   ```
+
+  `automatic_system_updates` is the response of `ns.update get-automatic-system-updates`: `days` go from `0` (Sunday) to `6` (Saturday). Units that don't support automatic system updates don't send it.
 
   RES
 

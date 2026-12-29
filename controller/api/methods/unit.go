@@ -751,6 +751,35 @@ func GetRemoteInfo(unitId string, onBehalfOf string) (models.UnitInfo, error) {
 	unitInfo.Data.ScheduledUpdate = systemUpdateInfo.Data.ScheduledAt
 	unitInfo.Data.VersionUpdate = systemUpdateInfo.Data.LastVersion
 
+	// ask automatic system updates to the unit: units older than ns-api 3.14.0 don't support them,
+	// so an error leaves the field empty instead of failing the whole request
+	automaticUpdatesPayload := models.UbusCommand{
+		Path:    "ns.update",
+		Method:  "get-automatic-system-updates",
+		Payload: map[string]interface{}{},
+	}
+
+	// convert payload to JSON byte array
+	automaticUpdatesBytes, _ := json.Marshal(automaticUpdatesPayload)
+	automaticUpdatesRequest, err := http.NewRequest("POST", postURL, bytes.NewBuffer(automaticUpdatesBytes))
+	if err == nil {
+		// set request headers
+		automaticUpdatesRequest.Header.Add("Content-Type", "application/json")
+		automaticUpdatesRequest.Header.Add("Authorization", "Bearer "+token)
+
+		// make request, with 10 seconds timeout
+		automaticUpdatesResponse, err := client.Do(automaticUpdatesRequest)
+		if err == nil {
+			defer automaticUpdatesResponse.Body.Close()
+
+			// convert response to struct
+			automaticUpdatesInfo := &models.UbusResponse[models.AutomaticSystemUpdates]{}
+			if automaticUpdatesResponse.StatusCode == http.StatusOK && json.NewDecoder(automaticUpdatesResponse.Body).Decode(automaticUpdatesInfo) == nil {
+				unitInfo.Data.AutomaticSystemUpdates = &automaticUpdatesInfo.Data
+			}
+		}
+	}
+
 	// write json to database
 	storage.SetUnitInfo(unitId, unitInfo.Data)
 
